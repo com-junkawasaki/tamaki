@@ -95,9 +95,9 @@ def create_submission_package():
     import shutil
 
     files_to_copy = [
-        'paper.pdf',
+        'paper.tex',  # MAIN PAPER (TeX source)
+        'supplementary_paper.pdf',  # Formatted PDF version
         'digital_computing_system_paper.md',
-        'paper.tex',
         'references.bib',
         'README.md'
     ]
@@ -123,8 +123,8 @@ def create_submission_package():
 # arXiv Submission Checklist for: {metadata['title']}
 
 ## Files Prepared:
-- ✅ paper.pdf ({os.path.getsize('paper.pdf') / 1024:.1f} KB)
-- ✅ paper.tex ({os.path.getsize('paper.tex') / 1024:.1f} KB)
+- ✅ paper.tex ({os.path.getsize('paper.tex') / 1024:.1f} KB) - MAIN PAPER (TeX/LaTeX source)
+- ✅ supplementary_paper.pdf ({os.path.getsize('paper.pdf') / 1024:.1f} KB) - Formatted PDF version
 - ✅ digital_computing_system_paper.md ({os.path.getsize('digital_computing_system_paper.md') / 1024:.1f} KB)
 - ✅ references.bib ({os.path.getsize('references.bib') / 1024:.1f} KB)
 - ✅ source_code/ (Complete Rust implementation)
@@ -148,9 +148,15 @@ def create_submission_package():
    - Abstract: Copy from metadata.json
    - Categories: cs.AR, cs.DC, cs.PF
    - Comments: Include link to source code repository
-4. Upload paper.pdf as the main file
+4. Upload paper.tex as the MAIN PAPER file (TeX/LaTeX source)
 5. Upload the entire {submission_dir}/ directory as supplementary material
+   - This includes: supplementary_paper.pdf, digital_computing_system_paper.md, source_code/, etc.
 6. Review and submit
+
+### IMPORTANT NOTES:
+- arXiv requires TeX/LaTeX source (paper.tex) as the main submission
+- PDF files generated from TeX are not accepted as main papers
+- Supplementary materials can include PDFs, source code, etc.
 
 ### Option 2: Direct API (Advanced)
 If you have arXiv API access, you can use the metadata.json file for automated submission.
@@ -202,7 +208,8 @@ def main():
     print("🎉 arXiv Submission Package Ready!")
     print("=" * 60)
     print(f"📁 Submission directory: {submission_dir}")
-    print(f"📄 Main paper: paper.pdf ({os.path.getsize('paper.pdf') / 1024 / 1024:.2f} MB)")
+    print(f"📄 Main paper: paper.tex ({os.path.getsize('paper.tex') / 1024 / 1024:.2f} MB) - TeX/LaTeX source")
+    print(f"📦 Supplementary PDF: supplementary_paper.pdf ({os.path.getsize('paper.pdf') / 1024 / 1024:.2f} MB)")
     print(f"📦 Source code: source_code/ ({os.path.getsize('source_code') / 1024 / 1024:.2f} MB)")
     print(f"📋 Checklist: {submission_dir}/SUBMISSION_CHECKLIST.txt")
 
@@ -210,7 +217,8 @@ def main():
     print("1. Review the submission checklist")
     print("2. Go to https://arxiv.org/submit")
     print("3. Follow the instructions in SUBMISSION_CHECKLIST.txt")
-    print("4. Submit your paper!")
+    print("4. Submit paper.tex as the MAIN PAPER")
+    print("5. Upload the entire directory as supplementary material")
 
     print(f"\n🔗 Repository: https://github.com/jun784/junkawasaki-digital-computing-system")
 

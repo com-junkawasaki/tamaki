@@ -2,8 +2,8 @@
 # arXiv Submission Checklist for: Tamaki: An Autopoietic Computing System - EDVAC and Von Neumann Architecture-Based Digital Computing System: A Modern Approach with Data Flow and Small-World Networks
 
 ## Files Prepared:
-- ✅ paper.pdf (258.0 KB)
-- ✅ paper.tex (16.3 KB)
+- ✅ paper.tex (16.3 KB) - MAIN PAPER (TeX/LaTeX source)
+- ✅ supplementary_paper.pdf (258.0 KB) - Formatted PDF version
 - ✅ digital_computing_system_paper.md (36.6 KB)
 - ✅ references.bib (3.3 KB)
 - ✅ source_code/ (Complete Rust implementation)
@@ -27,9 +27,15 @@
    - Abstract: Copy from metadata.json
    - Categories: cs.AR, cs.DC, cs.PF
    - Comments: Include link to source code repository
-4. Upload paper.pdf as the main file
-5. Upload the entire arxiv_submission_20250925_220321/ directory as supplementary material
+4. Upload paper.tex as the MAIN PAPER file (TeX/LaTeX source)
+5. Upload the entire arxiv_submission_20250925_221229/ directory as supplementary material
+   - This includes: supplementary_paper.pdf, digital_computing_system_paper.md, source_code/, etc.
 6. Review and submit
+
+### IMPORTANT NOTES:
+- arXiv requires TeX/LaTeX source (paper.tex) as the main submission
+- PDF files generated from TeX are not accepted as main papers
+- Supplementary materials can include PDFs, source code, etc.
 
 ### Option 2: Direct API (Advanced)
 If you have arXiv API access, you can use the metadata.json file for automated submission.
