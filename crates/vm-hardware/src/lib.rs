@@ -127,7 +127,7 @@ impl CgraFpgaTile {
         CgraFpgaTile {
             id,
             characteristics: HardwareCharacteristics {
-                tile_type: HardwareTileType::CGRA_FPGA,
+                tile_type: HardwareTileType::CgraFpga,
                 compute_units: 64,       // Specialized processing elements
                 memory_bandwidth: 100_000, // 100 GB/s
                 power_efficiency: 0.9,   // Very efficient
@@ -214,7 +214,7 @@ impl ComputeTile for CgraFpgaTile {
     }
 
     fn get_tile_type(&self) -> HardwareTileType {
-        HardwareTileType::CGRA_FPGA
+        HardwareTileType::CgraFpga
     }
 
     fn is_available(&self) -> bool {

@@ -12,7 +12,7 @@ use vm_scheduler::{DataflowRuntime, DataflowRuntimeImpl};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::fs;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use anyhow::{Result, Context};
 
 /// DAG file format for task graph definitions
@@ -84,7 +84,7 @@ async fn main() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Run { verbose, dag_file, output } => {
+        Commands::Run { verbose, dag_file, output: _ } => {
             let mut vm = Vm::new();
 
             if let Some(dag_path) = dag_file {
@@ -215,6 +215,7 @@ async fn run_memory_benchmarks() {
     println!("    Sequential writes (10K ops): {:.2} μs/op", sequential_write_time.as_micros() as f64 / 10000.0);
     println!("    Sequential reads (10K ops):  {:.2} μs/op", sequential_read_time.as_micros() as f64 / 10000.0);
     println!("    Random access (10K ops):     {:.2} μs/op", random_access_time.as_micros() as f64 / 10000.0);
+    println!("    (Sum of reads to prevent optimization: {})", sum);
 }
 
 async fn run_cpu_benchmarks() {
@@ -222,13 +223,12 @@ async fn run_cpu_benchmarks() {
     println!("  Running performance tests...");
 
     // Create CPU core and memory
-    let mut cpu = VonNeumannCoreImpl::new();
     let mut memory = MemorySystemImpl::new(1024);
 
     // Test simple program execution
     let start = Instant::now();
     for _ in 0..1000 {
-        cpu = VonNeumannCoreImpl::new(); // Reset CPU
+        let mut cpu = VonNeumannCoreImpl::new(); // Reset CPU
         cpu.run(&mut memory);
     }
     let program_execution_time = start.elapsed();
@@ -363,7 +363,7 @@ fn create_hardware_tiles() -> Vec<vm_types::HardwareTile> {
         vm_types::HardwareTile {
             id: 2,
             characteristics: vm_types::HardwareCharacteristics {
-                tile_type: vm_types::HardwareTileType::CGRA_FPGA,
+                tile_type: vm_types::HardwareTileType::CgraFpga,
                 compute_units: 64,
                 memory_bandwidth: 100_000,
                 power_efficiency: 0.9,
@@ -534,7 +534,7 @@ async fn run_utilization_analysis(scheduler: &DataflowRuntimeImpl, dag: &Dag) ->
     let mut tile_usage = vec![0; tiles.len()];
 
     for _ in 0..1000 {
-        for (i, task) in dag.tasks.iter().enumerate() {
+        for (_i, task) in dag.tasks.iter().enumerate() {
             if let Some(selected_tile) = scheduler.dispatch_to_hardware(task, &tiles) {
                 if let Some(tile_idx) = tiles.iter().position(|t| t.id == selected_tile.id) {
                     tile_usage[tile_idx] += 1;
@@ -549,7 +549,7 @@ async fn run_utilization_analysis(scheduler: &DataflowRuntimeImpl, dag: &Dag) ->
         let tile_name = match tiles[i].characteristics.tile_type {
             vm_types::HardwareTileType::CPU => "CPU",
             vm_types::HardwareTileType::GPU => "GPU",
-            vm_types::HardwareTileType::CGRA_FPGA => "CGRA/FPGA",
+            vm_types::HardwareTileType::CgraFpga => "CGRA/FPGA",
             vm_types::HardwareTileType::PIM => "PIM",
         };
         println!("    {} Tile: {:.1}% utilization", tile_name, utilization * 100.0);

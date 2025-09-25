@@ -1,4 +1,4 @@
-.PHONY: all build run check test clean
+.PHONY: all build run check test clean release
 
 all: build
 
@@ -21,3 +21,7 @@ test:
 clean:
 	@echo "Cleaning the project..."
 	@cargo clean
+
+release: check test
+	@echo "Building for release..."
+	@cargo build --release

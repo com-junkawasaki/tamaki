@@ -11,10 +11,10 @@
 //! - **Scheduler**: DAG-based task orchestration
 //! - **Hardware Tiles**: Heterogeneous compute resources
 
-use vm_memory::{MemorySystem, MemorySystemImpl};
+use vm_memory::MemorySystemImpl;
 use vm_cpu::{VonNeumannCore, VonNeumannCoreImpl};
 use vm_scheduler::{DataflowRuntime, DataflowRuntimeImpl};
-use vm_types::{Dag, Task, Instruction, TaskId, TaskCharacteristics, ComputationType, HardwareTile, HardwareCharacteristics, HardwareTileType};
+use vm_types::{Dag, Task, Instruction, TaskCharacteristics, ComputationType, HardwareTile, HardwareTileType};
 use vm_hardware::{ComputeTile, CpuTile, GpuTile, CgraFpgaTile, PimTile};
 
 /// The main Virtual Machine structure.
@@ -78,9 +78,9 @@ impl Vm {
             println!("\n=== DAG Scheduling ===");
         }
         match self.scheduler.schedule_dag(&dag) {
-            Ok(tasks) => {
+            Ok(_tasks) => {
                 if verbose {
-                    println!("Scheduled {} tasks for execution", tasks.len());
+                    println!("Scheduled {} tasks for execution", _tasks.len());
                 }
             }
             Err(e) => return Err(format!("Scheduling failed: {}", e)),
@@ -91,7 +91,7 @@ impl Vm {
             println!("\n=== Critical Path Scheduling ===");
         }
         match self.scheduler.schedule_with_critical_path(&dag) {
-            Ok(tasks) => {
+            Ok(_tasks) => {
                 if verbose {
                     println!("Critical path scheduling completed");
                 }
@@ -212,7 +212,7 @@ fn tile_type_name(tile_type: HardwareTileType) -> &'static str {
     match tile_type {
         HardwareTileType::CPU => "CPU",
         HardwareTileType::GPU => "GPU",
-        HardwareTileType::CGRA_FPGA => "CGRA/FPGA",
+        HardwareTileType::CgraFpga => "CGRA/FPGA",
         HardwareTileType::PIM => "PIM",
     }
 }
@@ -223,9 +223,8 @@ mod tests {
 
     #[test]
     fn test_vm_creation() {
-        let vm = Vm::new();
+        let _vm = Vm::new();
         // VM should be created successfully
-        assert!(true); // Placeholder test
     }
 
     #[test]

@@ -146,7 +146,7 @@ pub struct TaskCharacteristics {
 pub enum HardwareTileType {
     CPU,
     GPU,
-    CGRA_FPGA,
+    CgraFpga,
     PIM,
 }
 

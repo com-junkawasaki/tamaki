@@ -177,7 +177,7 @@ impl DataflowRuntime for DataflowRuntimeImpl {
         let (est, eft) = self.calculate_earliest_times(dag, &topo_order)?;
 
         // Calculate latest start/finish times (backward pass)
-        let (lst, lft) = self.calculate_latest_times(dag, &topo_order, &eft)?;
+        let (lst, _lft) = self.calculate_latest_times(dag, &topo_order, &eft)?;
 
         // Find critical path tasks (slack = 0)
         let critical_tasks = self.find_critical_path_tasks(dag, &est, &lst)?;
@@ -326,13 +326,11 @@ impl DataflowRuntimeImpl {
     /// Calculate how well a hardware tile matches a task's requirements.
     /// Returns a score between 0.0 (poor match) and 1.0 (perfect match).
     fn calculate_hardware_match_score(&self, task_chars: &TaskCharacteristics, hw_chars: &HardwareCharacteristics) -> f32 {
-        let mut score = 0.0;
-
         // Computation type compatibility (major factor)
         let type_compatibility = match (&task_chars.computation_type, &hw_chars.tile_type) {
             (ComputationType::GeneralPurpose, HardwareTileType::CPU) => 1.0,
             (ComputationType::HighlyParallel, HardwareTileType::GPU) => 1.0,
-            (ComputationType::Reconfigurable, HardwareTileType::CGRA_FPGA) => 1.0,
+            (ComputationType::Reconfigurable, HardwareTileType::CgraFpga) => 1.0,
             (ComputationType::MemoryBound, HardwareTileType::PIM) => 1.0,
             // Partial compatibility
             (ComputationType::GeneralPurpose, _) => 0.6, // CPU can run most things
@@ -381,7 +379,7 @@ impl DataflowRuntimeImpl {
                     0.6
                 }
             }
-            HardwareTileType::CGRA_FPGA => {
+            HardwareTileType::CgraFpga => {
                 // CGRA/FPGA is balanced
                 0.8
             }
@@ -410,7 +408,7 @@ impl DataflowRuntimeImpl {
         };
 
         // Weighted combination of all factors
-        score = type_compatibility * 0.4 +
+        let score = type_compatibility * 0.4 +
                 parallelism_compatibility * 0.25 +
                 memory_compatibility * 0.2 +
                 bandwidth_compatibility * 0.1 +
@@ -437,7 +435,7 @@ impl DataflowRuntimeImpl {
     }
 
     /// Prioritize tasks based on critical path and topological order
-    fn prioritize_tasks(&self, dag: &Dag, critical_tasks: &[TaskId], topo_order: &[TaskId]) -> Result<Vec<TaskId>, String> {
+    fn prioritize_tasks(&self, _dag: &Dag, critical_tasks: &[TaskId], topo_order: &[TaskId]) -> Result<Vec<TaskId>, String> {
         let mut prioritized = Vec::new();
         let mut remaining: Vec<TaskId> = topo_order.to_vec();
 
@@ -539,7 +537,7 @@ mod tests {
         let topo_order = runtime.topological_sort(&dag).unwrap();
 
         let (est, eft) = runtime.calculate_earliest_times(&dag, &topo_order).unwrap();
-        let (lst, lft) = runtime.calculate_latest_times(&dag, &topo_order, &eft).unwrap();
+        let (_lst, _lft) = runtime.calculate_latest_times(&dag, &topo_order, &eft).unwrap();
 
         let critical_tasks = runtime.find_critical_path_tasks(&dag, &est, &lst).unwrap();
 

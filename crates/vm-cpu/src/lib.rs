@@ -21,15 +21,6 @@ impl VonNeumannCoreImpl {
             ip: 0,
         }
     }
-
-    fn fetch(&mut self, memory: &dyn MemorySystem) -> Option<Instruction> {
-        // This is a simplification. In a real system, instructions are variable size
-        // and would be decoded from a byte stream. Here we assume we can read
-        // a whole Instruction enum directly from memory, which isn't realistic but
-        // simplifies the simulation.
-        // For now, we'll just read from a slice passed to `run`.
-        None 
-    }
 }
 
 impl VonNeumannCore for VonNeumannCoreImpl {
@@ -95,11 +86,10 @@ impl VonNeumannCore for VonNeumannCoreImpl {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vm_types::{Instruction, Task, TaskCharacteristics, ComputationType};
 
     #[test]
     fn test_core_creation() {
-        let core = VonNeumannCoreImpl::new();
+        let _core = VonNeumannCoreImpl::new();
         // Core should be initialized with zero registers and IP
         // (We can't directly test private fields, but we can test behavior)
     }
