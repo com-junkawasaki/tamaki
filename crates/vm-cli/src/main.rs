@@ -123,10 +123,10 @@ async fn main() -> Result<()> {
             }
         }
         Commands::Analyze { analysis_type } => {
-            println!("📊 Running analysis: {}", analysis_type);
-            run_analysis(analysis_type);
+            run_analysis(analysis_type).await?;
         }
     }
+    Ok(())
 }
 
 /// Load DAG from JSON file
@@ -144,9 +144,9 @@ fn load_dag_from_file(path: &PathBuf) -> Result<Dag> {
                 .map(|instr| match instr.as_str() {
                     "Load" => Instruction::Load { dest_reg: 0, addr: 0 }, // Simplified
                     "Store" => Instruction::Store { src_reg: 0, addr: 0 }, // Simplified
-                    "Add" => Instruction::Add { dest_reg: 0, src_reg1: 0, src_reg2: 1 }, // Simplified
-                    "Sub" => Instruction::Sub { dest_reg: 0, src_reg1: 0, src_reg2: 1 }, // Simplified
-                    "Jz" => Instruction::Jz { reg: 0, addr: 0 }, // Simplified
+                    "Add" => Instruction::Add { dest_reg: 0, src1_reg: 0, src2_reg: 1 }, // Simplified
+                    "Sub" => Instruction::Sub { dest_reg: 0, src1_reg: 0, src2_reg: 1 }, // Simplified
+                    "Jz" => Instruction::Jz { reg: 0, new_ip: 0 }, // Simplified
                     "Halt" => Instruction::Halt,
                     _ => Instruction::Halt, // Default to Halt for unknown instructions
                 })
@@ -310,37 +310,293 @@ fn create_benchmark_dag(size: usize) -> Dag {
     Dag { tasks }
 }
 
-fn run_hardware_benchmarks() {
+async fn run_hardware_benchmarks() {
     println!("🔧 Hardware Dispatch Benchmarks");
-    println!("  - Tile selection algorithms");
-    println!("  - Task-hardware matching");
-    println!("  - Load balancing");
-    // TODO: Implement actual benchmarks
+    println!("  Running performance tests...");
+
+    let scheduler = DataflowRuntimeImpl::new();
+
+    // Create hardware tiles
+    let tiles = create_hardware_tiles();
+
+    // Create test tasks with different characteristics
+    let tasks = create_test_tasks();
+
+    // Benchmark hardware dispatch
+    let start = Instant::now();
+    for _ in 0..1000 {
+        for task in &tasks {
+            let _ = scheduler.dispatch_to_hardware(task, &tiles);
+        }
+    }
+    let dispatch_time = start.elapsed();
+
+    println!("  📊 Results:");
+    println!("    Hardware dispatch (4K ops): {:.2} μs/op", dispatch_time.as_micros() as f64 / 4000.0);
 }
 
-fn run_analysis(analysis_type: String) {
+/// Create test hardware tiles for benchmarking
+fn create_hardware_tiles() -> Vec<vm_types::HardwareTile> {
+    vec![
+        vm_types::HardwareTile {
+            id: 0,
+            characteristics: vm_types::HardwareCharacteristics {
+                tile_type: vm_types::HardwareTileType::CPU,
+                compute_units: 8,
+                memory_bandwidth: 50_000,
+                power_efficiency: 0.8,
+                current_load: 0.0,
+            },
+            is_available: true,
+        },
+        vm_types::HardwareTile {
+            id: 1,
+            characteristics: vm_types::HardwareCharacteristics {
+                tile_type: vm_types::HardwareTileType::GPU,
+                compute_units: 1024,
+                memory_bandwidth: 1_000_000,
+                power_efficiency: 0.6,
+                current_load: 0.0,
+            },
+            is_available: true,
+        },
+        vm_types::HardwareTile {
+            id: 2,
+            characteristics: vm_types::HardwareCharacteristics {
+                tile_type: vm_types::HardwareTileType::CGRA_FPGA,
+                compute_units: 64,
+                memory_bandwidth: 100_000,
+                power_efficiency: 0.9,
+                current_load: 0.0,
+            },
+            is_available: true,
+        },
+        vm_types::HardwareTile {
+            id: 3,
+            characteristics: vm_types::HardwareCharacteristics {
+                tile_type: vm_types::HardwareTileType::PIM,
+                compute_units: 16,
+                memory_bandwidth: 10_000_000,
+                power_efficiency: 0.95,
+                current_load: 0.0,
+            },
+            is_available: true,
+        },
+    ]
+}
+
+/// Create test tasks with different characteristics
+fn create_test_tasks() -> Vec<Task> {
+    vec![
+        Task {
+            id: 0,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 100,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::GeneralPurpose,
+                data_size: 1024,
+                parallelism_factor: 1,
+                memory_intensity: 0.5,
+            },
+        },
+        Task {
+            id: 1,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 200,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::HighlyParallel,
+                data_size: 65536,
+                parallelism_factor: 64,
+                memory_intensity: 0.3,
+            },
+        },
+        Task {
+            id: 2,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 50,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::MemoryBound,
+                data_size: 1024,
+                parallelism_factor: 1,
+                memory_intensity: 0.9,
+            },
+        },
+        Task {
+            id: 3,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 150,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::Reconfigurable,
+                data_size: 4096,
+                parallelism_factor: 8,
+                memory_intensity: 0.4,
+            },
+        },
+    ]
+}
+
+async fn run_analysis(analysis_type: String) -> Result<()> {
+    println!("📊 Running {} analysis...", analysis_type);
+
+    // Create a sample DAG for analysis
+    let test_dag = create_analysis_dag();
+    let scheduler = DataflowRuntimeImpl::new();
+
     match analysis_type.as_str() {
         "throughput" => {
             println!("📈 Throughput Analysis");
-            println!("  - Tasks per second");
-            println!("  - Memory bandwidth utilization");
-            println!("  - Hardware tile utilization");
+            run_throughput_analysis(&scheduler, &test_dag).await?;
         }
         "latency" => {
             println!("⏱️  Latency Analysis");
-            println!("  - Task scheduling latency");
-            println!("  - Memory access latency");
-            println!("  - Inter-tile communication latency");
+            run_latency_analysis(&scheduler, &test_dag).await?;
         }
         "utilization" => {
             println!("📊 Utilization Analysis");
-            println!("  - CPU core utilization");
-            println!("  - Memory system utilization");
-            println!("  - Hardware tile utilization");
+            run_utilization_analysis(&scheduler, &test_dag).await?;
         }
         _ => {
             eprintln!("❌ Unknown analysis type: {}", analysis_type);
             std::process::exit(1);
         }
+    }
+
+    Ok(())
+}
+
+async fn run_throughput_analysis(scheduler: &DataflowRuntimeImpl, dag: &Dag) -> Result<()> {
+    println!("  Measuring task scheduling throughput...");
+
+    let start = Instant::now();
+    let iterations = 1000;
+
+    for _ in 0..iterations {
+        let _ = scheduler.schedule_dag(dag);
+    }
+
+    let total_time = start.elapsed();
+    let tasks_per_second = (iterations * dag.tasks.len()) as f64 / total_time.as_secs_f64();
+
+    println!("  📊 Results:");
+    println!("    Tasks scheduled per second: {:.0}", tasks_per_second);
+    println!("    Average latency per task: {:.2} μs", (total_time.as_micros() as f64) / (iterations * dag.tasks.len()) as f64);
+
+    Ok(())
+}
+
+async fn run_latency_analysis(scheduler: &DataflowRuntimeImpl, dag: &Dag) -> Result<()> {
+    println!("  Measuring scheduling and dispatch latency...");
+
+    // Measure topological sorting latency
+    let start = Instant::now();
+    for _ in 0..1000 {
+        let _ = scheduler.schedule_dag(dag);
+    }
+    let sort_time = start.elapsed();
+
+    // Measure critical path analysis latency
+    let start = Instant::now();
+    for _ in 0..1000 {
+        let _ = scheduler.schedule_with_critical_path(dag);
+    }
+    let critical_time = start.elapsed();
+
+    // Create hardware tiles for dispatch testing
+    let tiles = create_hardware_tiles();
+
+    // Measure hardware dispatch latency
+    let start = Instant::now();
+    for _ in 0..10000 {
+        for task in &dag.tasks {
+            let _ = scheduler.dispatch_to_hardware(task, &tiles);
+        }
+    }
+    let dispatch_time = start.elapsed();
+
+    println!("  📊 Results:");
+    println!("    Topological sort latency: {:.2} μs/op", sort_time.as_micros() as f64 / 1000.0);
+    println!("    Critical path latency: {:.2} μs/op", critical_time.as_micros() as f64 / 1000.0);
+    println!("    Hardware dispatch latency: {:.2} μs/op", dispatch_time.as_micros() as f64 / (10000.0 * dag.tasks.len() as f64));
+
+    Ok(())
+}
+
+async fn run_utilization_analysis(scheduler: &DataflowRuntimeImpl, dag: &Dag) -> Result<()> {
+    println!("  Analyzing hardware utilization patterns...");
+
+    let tiles = create_hardware_tiles();
+
+    // Simulate multiple task dispatches to analyze utilization
+    let mut tile_usage = vec![0; tiles.len()];
+
+    for _ in 0..1000 {
+        for (i, task) in dag.tasks.iter().enumerate() {
+            if let Some(selected_tile) = scheduler.dispatch_to_hardware(task, &tiles) {
+                if let Some(tile_idx) = tiles.iter().position(|t| t.id == selected_tile.id) {
+                    tile_usage[tile_idx] += 1;
+                }
+            }
+        }
+    }
+
+    println!("  📊 Hardware Utilization:");
+    for (i, &usage) in tile_usage.iter().enumerate() {
+        let utilization = usage as f64 / 1000.0;
+        let tile_name = match tiles[i].characteristics.tile_type {
+            vm_types::HardwareTileType::CPU => "CPU",
+            vm_types::HardwareTileType::GPU => "GPU",
+            vm_types::HardwareTileType::CGRA_FPGA => "CGRA/FPGA",
+            vm_types::HardwareTileType::PIM => "PIM",
+        };
+        println!("    {} Tile: {:.1}% utilization", tile_name, utilization * 100.0);
+    }
+
+    Ok(())
+}
+
+fn create_analysis_dag() -> Dag {
+    Dag {
+        tasks: vec![
+            Task {
+                id: 0,
+                operation: vec![Instruction::Halt],
+                dependencies: vec![],
+                estimated_execution_time: 100,
+                characteristics: TaskCharacteristics {
+                    computation_type: ComputationType::GeneralPurpose,
+                    data_size: 1024,
+                    parallelism_factor: 1,
+                    memory_intensity: 0.5,
+                },
+            },
+            Task {
+                id: 1,
+                operation: vec![Instruction::Halt],
+                dependencies: vec![0],
+                estimated_execution_time: 200,
+                characteristics: TaskCharacteristics {
+                    computation_type: ComputationType::HighlyParallel,
+                    data_size: 65536,
+                    parallelism_factor: 64,
+                    memory_intensity: 0.3,
+                },
+            },
+            Task {
+                id: 2,
+                operation: vec![Instruction::Halt],
+                dependencies: vec![0],
+                estimated_execution_time: 50,
+                characteristics: TaskCharacteristics {
+                    computation_type: ComputationType::MemoryBound,
+                    data_size: 1024,
+                    parallelism_factor: 1,
+                    memory_intensity: 0.9,
+                },
+            },
+        ]
     }
 }
