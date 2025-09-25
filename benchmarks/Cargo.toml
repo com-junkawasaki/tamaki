@@ -7,9 +7,9 @@ edition = "2021"
 criterion = { version = "0.5", features = ["html_reports"] }
 rand = "0.8"
 vm_types = { path = "../vm_types" }
-dataflow_runtime = { path = "../vm/execution_engine/dataflow_runtime" }
-memory_system = { path = "../vm/memory_system" }
-von_neumann_core = { path = "../vm/execution_engine/von_neumann_core" }
+vm_scheduler = { path = "../crates/vm-scheduler" }
+vm_memory = { path = "../crates/vm-memory" }
+vm_cpu = { path = "../crates/vm-cpu" }
 
 [[bench]]
 name = "vm_benchmarks"

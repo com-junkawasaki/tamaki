@@ -1,8 +1,8 @@
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
 use vm_types::{Dag, Task, TaskCharacteristics, ComputationType, Instruction, TaskId};
-use dataflow_runtime::{DataflowRuntime, DataflowRuntimeImpl};
-use memory_system::{MemorySystem, MemorySystemImpl};
-use von_neumann_core::{VonNeumannCore, VonNeumannCoreImpl};
+use vm_scheduler::{DataflowRuntime, DataflowRuntimeImpl};
+use vm_memory::{MemorySystem, MemorySystemImpl};
+use vm_cpu::{VonNeumannCore, VonNeumannCoreImpl};
 
 fn create_large_dag(size: usize) -> Dag {
     let mut tasks = Vec::new();

@@ -1,19 +1,18 @@
 [workspace]
 resolver = "2" # Use the edition 2021 resolver
 members = [
-    "vm",
+    # Shared types
     "vm_types",
-    "vm/execution_engine",
-    "vm/execution_engine/von_neumann_core",
-    "vm/execution_engine/dataflow_runtime",
-    "vm/virtual_hardware",
-    "vm/virtual_hardware/cpu_tile",
-    "vm/virtual_hardware/gpu_tile",
-    "vm/virtual_hardware/cgra_fpga_tile",
-    "vm/virtual_hardware/pim_tile",
-    "vm/virtual_network",
-    "vm/memory_system",
-    "vm/io_interface",
+
+    # Multi-crate architecture
+    "crates/vm-core",
+    "crates/vm-memory",
+    "crates/vm-cpu",
+    "crates/vm-scheduler",
+    "crates/vm-hardware",
+    "crates/vm-cli",
+
+    # Benchmarks
     "benchmarks",
 ]
 

@@ -1,9 +1,0 @@
-[package]
-name = "gpu_tile"
-version = "0.1.0"
-edition = "2021"
-
-[dependencies]
-virtual_hardware = { path = ".." }
-
-vm_types = { path = "../../../vm_types" }
