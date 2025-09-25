@@ -14,8 +14,10 @@
 use vm_memory::MemorySystemImpl;
 use vm_cpu::{VonNeumannCore, VonNeumannCoreImpl};
 use vm_scheduler::{DataflowRuntime, DataflowRuntimeImpl};
-use vm_types::{Dag, Task, Instruction, TaskCharacteristics, ComputationType, HardwareTile, HardwareTileType};
+use vm_types::{Dag, Task, Instruction, TaskCharacteristics, ComputationType, HardwareTile, HardwareTileType, IoInterface};
 use vm_hardware::{ComputeTile, CpuTile, GpuTile, CgraFpgaTile, PimTile};
+use std::future::Future;
+use std::pin::Pin;
 
 /// The main Virtual Machine structure.
 ///
@@ -204,6 +206,35 @@ impl Vm {
         };
 
         Dag { tasks: vec![task0, task1, task2, task3] }
+    }
+}
+
+/// Implementation of async I/O interface for the VM
+pub struct IOInterfaceImpl;
+
+impl IoInterface for IOInterfaceImpl {
+    fn read_file_async(&self, path: String) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, String>> + Send + '_>> {
+        Box::pin(async move {
+            tokio::fs::read(&path).await
+                .map_err(|e| format!("Failed to read file {}: {}", path, e))
+        })
+    }
+
+    fn write_file_async(&self, path: String, data: Vec<u8>) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + '_>> {
+        Box::pin(async move {
+            tokio::fs::write(&path, data).await
+                .map_err(|e| format!("Failed to write file {}: {}", path, e))
+        })
+    }
+
+    fn read_file_sync(&self, path: String) -> Result<Vec<u8>, String> {
+        std::fs::read(&path)
+            .map_err(|e| format!("Failed to read file {}: {}", path, e))
+    }
+
+    fn write_file_sync(&self, path: String, data: Vec<u8>) -> Result<(), String> {
+        std::fs::write(&path, data)
+            .map_err(|e| format!("Failed to write file {}: {}", path, e))
     }
 }
 

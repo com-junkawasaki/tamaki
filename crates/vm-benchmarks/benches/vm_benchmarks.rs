@@ -513,6 +513,7 @@ criterion_group!(
     bench_hardware_dispatch_comparison,
     bench_memoization_comparison,
     bench_memory_comparison,
-    bench_memory_slice_comparison
+    bench_memory_slice_comparison,
+    bench_memory_allocation_comparison
 );
 criterion_main!(benches);

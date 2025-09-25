@@ -2,6 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::{BuildHasherDefault, Hash, Hasher};
 use twox_hash::XxHash64;
 use vm_types::{Dag, TaskId, CachedResult, Task, HardwareTile, HardwareTileType, TaskCharacteristics, HardwareCharacteristics, ComputationType};
+use rayon::prelude::*;
 
 // Use XxHash64 for faster hashing performance.
 type FastHasher = BuildHasherDefault<XxHash64>;
@@ -79,6 +80,7 @@ pub trait DataflowRuntime {
     fn cache_task_result(&mut self, task: &Task, result_data: Vec<u8>);
     fn dispatch_to_hardware(&self, task: &Task, available_tiles: &[HardwareTile]) -> Option<HardwareTile>;
     fn compute_dag_hash(&self, dag: &Dag) -> u64;
+    fn execute_tasks_parallel(&self, tasks: &[TaskId], dag: &Dag) -> Result<Vec<Vec<u8>>, String>;
 }
 
 pub struct DataflowRuntimeImpl {
@@ -272,6 +274,30 @@ impl DataflowRuntime for DataflowRuntimeImpl {
         best_tile.cloned()
     }
 
+    fn execute_tasks_parallel(&self, tasks: &[TaskId], dag: &Dag) -> Result<Vec<Vec<u8>>, String> {
+        // Find tasks in the DAG
+        let task_map: HashMap<TaskId, &Task> = dag.tasks.iter()
+            .map(|task| (task.id, task))
+            .collect();
+
+        // Execute tasks in parallel using rayon
+        let results: Result<Vec<Vec<u8>>, String> = tasks.par_iter()
+            .map(|&task_id| {
+                if let Some(task) = task_map.get(&task_id) {
+                    // Simple task execution simulation
+                    // In a real implementation, this would dispatch to appropriate hardware tiles
+                    let result_size = (task.characteristics.data_size / 8).max(1);
+                    let result = vec![task_id as u8; result_size];
+                    Ok(result)
+                } else {
+                    Err(format!("Task {} not found in DAG", task_id))
+                }
+            })
+            .collect();
+
+        results
+    }
+
     fn cache_task_result(&mut self, task: &Task, result_data: Vec<u8>) {
         let task_hash = self.memoization_engine.compute_task_hash(task);
         let cached_result = CachedResult {
@@ -441,14 +467,38 @@ impl DataflowRuntimeImpl {
             1.0 // Short tasks don't care about power efficiency
         };
 
+        // Communication cost consideration (Ring-Tree topology awareness)
+        let communication_cost = self.calculate_communication_cost(task_chars, hw_chars);
+        let communication_compatibility = 1.0 - communication_cost; // Lower cost = higher compatibility
+
         // Weighted combination of all factors
-        let score = type_compatibility * 0.4 +
+        let score = type_compatibility * 0.3 +
                 parallelism_compatibility * 0.25 +
                 memory_compatibility * 0.2 +
                 bandwidth_compatibility * 0.1 +
-                power_compatibility * 0.05;
+                power_compatibility * 0.05 +
+                communication_compatibility * 0.1;
 
         score.min(1.0).max(0.0) // Clamp to [0, 1]
+    }
+
+    /// Calculate communication cost based on Ring-Tree topology
+    fn calculate_communication_cost(&self, task_chars: &TaskCharacteristics, hw_chars: &HardwareCharacteristics) -> f32 {
+        // Ring-Tree topology: communication cost based on data size and memory intensity
+        // Higher memory intensity and larger data size = higher communication cost
+        let data_size_factor = (task_chars.data_size as f32 / 1000000.0).min(1.0); // Normalize to [0, 1]
+        let memory_intensity_factor = task_chars.memory_intensity;
+        let communication_cost = data_size_factor * memory_intensity_factor;
+
+        // Adjust based on hardware tile type's communication efficiency
+        let tile_communication_efficiency = match hw_chars.tile_type {
+            HardwareTileType::CPU => 0.9,  // CPUs have good interconnect
+            HardwareTileType::GPU => 0.7,  // GPUs have good internal interconnect
+            HardwareTileType::CgraFpga => 0.6, // FPGAs have configurable interconnect
+            HardwareTileType::PIM => 0.8,  // PIM has memory-local communication
+        };
+
+        (communication_cost * (1.0 - tile_communication_efficiency)).min(1.0)
     }
 
     /// Find tasks that are on the critical path (slack = 0)

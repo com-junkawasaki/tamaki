@@ -70,6 +70,14 @@ pub struct CachedResult {
     pub timestamp: u64,
 }
 
+/// Async I/O interface for non-blocking operations
+pub trait IoInterface {
+    fn read_file_async(&self, path: String) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<u8>, String>> + Send + '_>>;
+    fn write_file_async(&self, path: String, data: Vec<u8>) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send + '_>>;
+    fn read_file_sync(&self, path: String) -> Result<Vec<u8>, String>;
+    fn write_file_sync(&self, path: String, data: Vec<u8>) -> Result<(), String>;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

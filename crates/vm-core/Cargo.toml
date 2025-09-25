@@ -15,3 +15,4 @@ vm_memory = { path = "../vm-memory" }
 vm_cpu = { path = "../vm-cpu" }
 vm_scheduler = { path = "../vm-scheduler" }
 vm_hardware = { path = "../vm-hardware" }
+tokio = { workspace = true }
