@@ -1,0 +1,7 @@
+[package]
+name = "virtual_hardware"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# This crate defines the trait, so it has no dependencies on its implementors.

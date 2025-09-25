@@ -1,0 +1,11 @@
+[package]
+name = "vm"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+execution_engine = { path = "execution_engine" }
+virtual_hardware = { path = "virtual_hardware" }
+virtual_network = { path = "virtual_network" }
+memory_system = { path = "memory_system" }
+io_interface = { path = "io_interface" }

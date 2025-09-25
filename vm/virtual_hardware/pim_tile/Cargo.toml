@@ -1,0 +1,7 @@
+[package]
+name = "pim_tile"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+virtual_hardware = { path = ".." }
