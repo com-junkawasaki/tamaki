@@ -537,7 +537,7 @@ mod tests {
         let topo_order = runtime.topological_sort(&dag).unwrap();
 
         let (est, eft) = runtime.calculate_earliest_times(&dag, &topo_order).unwrap();
-        let (_lst, _lft) = runtime.calculate_latest_times(&dag, &topo_order, &eft).unwrap();
+        let (lst, _lft) = runtime.calculate_latest_times(&dag, &topo_order, &eft).unwrap();
 
         let critical_tasks = runtime.find_critical_path_tasks(&dag, &est, &lst).unwrap();
 

@@ -1,11 +1,11 @@
-# Digital Computing System VM
+# Tamaki: A Modern Digital Computing System VM
 
 [![Rust](https://img.shields.io/badge/rust-1.70%2B-orange)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-23%20passed-green)](#testing)
 [![Benchmarks](https://img.shields.io/badge/benchmarks-passing-green)](#benchmarks)
 
-A complete implementation of a modern digital computing system based on EDVAC and Von Neumann architecture principles, incorporating contemporary concepts such as data flow execution, heterogeneous computing tiles, and content-addressable memoization.
+A complete implementation of a modern digital computing system based on EDVAC and Von Neumann architecture principles, incorporating contemporary concepts such as data flow execution, heterogeneous computing tiles, small-world network topologies, and content-addressable memoization.
 
 ## 🏗️ Architecture Overview
 
@@ -13,9 +13,10 @@ This VM implements a hierarchical computing architecture that combines:
 
 - **Von Neumann Core**: Sequential instruction execution as the foundation
 - **Dataflow Runtime**: DAG-based task parallelism with critical path scheduling
+- **Small-World Network**: Ring-tree (円相) topology for optimized communication
 - **Memoization Engine**: Content-addressable caching for redundancy elimination
 - **Virtual Hardware**: Heterogeneous computing tiles (CPU, GPU, CGRA/FPGA, PIM)
-- **Hardware Dispatch**: Intelligent task-to-tile assignment
+- **Hardware Dispatch**: Intelligent task-to-tile assignment based on NUMA-awareness and proximity computing
 
 ### Key Features
 
@@ -187,6 +188,13 @@ cargo bench -- --save-baseline --html
 
 ## 🏛️ Architecture Details
 
+### System Topology: Ring-Tree with Small-World Shortcuts
+
+The system employs a hierarchical topology combining ring and tree structures (円相) with small-world network properties:
+- **Ring backbone**: Provides redundancy and fault tolerance.
+- **Tree branches**: Hierarchical memory structure.
+- **Small-world shortcuts**: Random long-distance connections reduce average path length, approximating O(log N) path lengths.
+
 ### Von Neumann Core
 
 Traditional sequential execution with:
@@ -199,9 +207,17 @@ Traditional sequential execution with:
 
 Advanced DAG execution with:
 - **Topological Sorting**: Dependency-aware task ordering
-- **Critical Path Analysis**: EST/LST calculation for optimal scheduling
+- **Critical Path Analysis**: EST/LST calculation for optimal scheduling using Heterogeneous Earliest Finish Time (HEFT).
+- **NUMA-aware Placement**: Places tasks near their data to optimize memory access.
 - **Memoization**: Content-addressable result caching
 - **Hardware Dispatch**: Intelligent tile assignment
+
+### Memory Hierarchy and Proximity Computing
+
+The memory system combines hierarchical caching with proximity computing:
+- **Traditional hierarchy**: L1/L2/L3 caches in a tree structure.
+- **NUMA banks**: HBM/DDR distributed across nodes.
+- **Processing-In-Memory (PIM)**: Memory-side operations for scan, aggregation, and filtering to reduce CPU-memory round trips.
 
 ### Memoization Engine
 
@@ -234,6 +250,17 @@ Heterogeneous computing simulation:
 - **Specialty**: Memory-intensive operations
 - **Efficiency**: Near-zero latency for memory-bound tasks
 - **Load Characteristics**: Minimal load impact
+
+### Communication and Networking
+
+Communication employs multiple strategies for efficiency:
+- **Ring communication**: Balanced wiring with straightforward implementation.
+- **Shortcut links**: Sparse long-distance connections for reduced latency.
+- **Lightweight protocols**: RPC with zero-copy for small messages and RDMA for large blocks.
+
+### Fault Tolerance
+
+The ring topology enables automatic recovery through reverse routing when a segment fails. Critical tasks can maintain dual replicas for high availability.
 
 ### Hardware Dispatch Algorithm
 
@@ -278,7 +305,7 @@ Intelligent task-to-tile assignment based on:
 ## 📄 Academic Context
 
 This implementation accompanies the paper:
-> **EDVAC and Von Neumann Architecture-Based Digital Computing System**
+> **Tamaki: An Autopoietic Computing System - EDVAC and Von Neumann Architecture-Based Digital Computing System: A Modern Approach with Data Flow and Small-World Networks**
 
 *Submitted to: arXiv (cs.AR, cs.DC, cs.PF)*
 
