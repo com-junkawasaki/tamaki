@@ -226,7 +226,7 @@ impl DataflowRuntime for DataflowRuntimeImpl {
                  tasks_to_execute, prioritized_order.len(), cached_tasks.len());
 
         // Cache the result for future use
-        let result_to_cache = tasks_to_execute.clone();
+        let _result_to_cache = tasks_to_execute.clone();
         // Note: In a real implementation, we'd need to make this method mutable to update cache
         // For now, we'll skip caching in this immutable context
 

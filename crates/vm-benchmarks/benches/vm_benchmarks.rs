@@ -1,4 +1,4 @@
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{black_box, criterion_group, criterion_main, Criterion, BatchSize};
 use vm_types::{Dag, Task, TaskCharacteristics, ComputationType, Instruction, TaskId, HardwareTile, HardwareTileType, HardwareCharacteristics};
 use vm_scheduler::{DataflowRuntime, DataflowRuntimeImpl};
 use vm_memory::{MemorySystem, MemorySystemImpl};
@@ -495,6 +495,34 @@ fn bench_memory_slice_comparison(c: &mut Criterion) {
             let read_slice = vm_memory.read_slice(0, SLICE_SIZE).unwrap();
             black_box(read_slice);
         })
+    });
+
+    group.finish();
+}
+
+fn bench_memory_allocation_comparison(c: &mut Criterion) {
+    let mut group = c.benchmark_group("memory_allocation_comparison");
+
+    group.bench_function("vm_memory_allocate", |b| {
+        b.iter_batched_ref(
+            || vm_memory::MemorySystemImpl::new(1024 * 1024),
+            |mem| {
+                let _handle = mem.allocate(64);
+            },
+            BatchSize::SmallInput
+        );
+    });
+
+    group.bench_function("std_vec_allocate", |b| {
+        b.iter_batched_ref(
+            || Vec::with_capacity(1024 * 1024),
+            |vec| {
+                // Simulate allocation by extending vec
+                vec.extend_from_slice(&[0u8; 64]);
+                vec.truncate(vec.len() - 64); // Deallocate
+            },
+            BatchSize::SmallInput
+        );
     });
 
     group.finish();

@@ -74,7 +74,6 @@ impl MemorySystem for MemorySystemImpl {
 
     fn allocate(&mut self, size: usize) -> Option<MemoryHandle> {
         // Simple first-fit allocation
-        let mut start = 0;
         for i in 0..self.memory.len() - size + 1 {
             if self.memory[i..i + size].iter().all(|&b| b == 0) {
                 // Found free block
