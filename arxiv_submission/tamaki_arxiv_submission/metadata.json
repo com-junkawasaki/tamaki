@@ -22,5 +22,5 @@
     "distributed systems"
   ],
   "license": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
-  "comments": "Complete implementation and validation results included. Full source code available at: https://github.com/com-junkawasaki/tamaki"
+  "comments": "Complete implementation and validation results included. Full source code available at: https://github.com/com-junkawasaki/tamaki. Includes paper.bbl for bibliography processing as arXiv does not run bibtex."
 }
