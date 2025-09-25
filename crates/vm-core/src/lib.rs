@@ -15,7 +15,7 @@ use vm_memory::{MemorySystem, MemorySystemImpl};
 use vm_cpu::{VonNeumannCore, VonNeumannCoreImpl};
 use vm_scheduler::{DataflowRuntime, DataflowRuntimeImpl};
 use vm_types::{Dag, Task, Instruction, TaskId, TaskCharacteristics, ComputationType, HardwareTile, HardwareCharacteristics, HardwareTileType};
-use vm_hardware::ComputeTile;
+use vm_hardware::{ComputeTile, CpuTile, GpuTile, CgraFpgaTile, PimTile};
 
 /// The main Virtual Machine structure.
 ///
@@ -92,16 +92,31 @@ impl Vm {
     }
 
     /// Initializes the default set of hardware compute tiles.
+    ///
+    /// Creates one instance of each hardware tile type:
+    /// - CPU Tile (ID 0): General-purpose computing
+    /// - GPU Tile (ID 1): High-performance parallel computing
+    /// - CGRA/FPGA Tile (ID 2): Reconfigurable logic computing
+    /// - PIM Tile (ID 3): Processing-in-memory computing
     fn initialize_hardware_tiles() -> Vec<Box<dyn ComputeTile>> {
-        // For now, return empty vector - hardware tiles need to be implemented
-        // in vm-hardware crate
-        vec![]
+        vec![
+            Box::new(CpuTile::new(0)),
+            Box::new(GpuTile::new(1)),
+            Box::new(CgraFpgaTile::new(2)),
+            Box::new(PimTile::new(3)),
+        ]
     }
 
-    /// Creates a test DAG for demonstration purposes.
+    /// Creates a test DAG for demonstration purposes with various task types.
+    ///
+    /// This creates tasks with different computational characteristics to test
+    /// hardware dispatch to appropriate tiles:
+    /// - Task 0: General purpose (should go to CPU)
+    /// - Task 1: Highly parallel (should go to GPU)
+    /// - Task 2: Memory bound (should go to PIM)
+    /// - Task 3: Reconfigurable (should go to CGRA/FPGA)
     fn create_test_dag(&self) -> Dag {
-        // Simplified test DAG - in practice, this would be more complex
-        let task = Task {
+        let task0 = Task {
             id: 0,
             operation: vec![Instruction::Halt],
             dependencies: vec![],
@@ -114,7 +129,46 @@ impl Vm {
             },
         };
 
-        Dag { tasks: vec![task] }
+        let task1 = Task {
+            id: 1,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 200,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::HighlyParallel,
+                data_size: 65536, // Large dataset
+                parallelism_factor: 64, // High parallelism
+                memory_intensity: 0.3,
+            },
+        };
+
+        let task2 = Task {
+            id: 2,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 50,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::MemoryBound,
+                data_size: 1024,
+                parallelism_factor: 1,
+                memory_intensity: 0.9, // Very memory intensive
+            },
+        };
+
+        let task3 = Task {
+            id: 3,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 150,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::Reconfigurable,
+                data_size: 4096,
+                parallelism_factor: 8,
+                memory_intensity: 0.4,
+            },
+        };
+
+        Dag { tasks: vec![task0, task1, task2, task3] }
     }
 }
 
