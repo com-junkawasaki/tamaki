@@ -4,6 +4,6 @@
 use vm::Vm;
 
 fn main() {
-    let vm = Vm::new();
+    let mut vm = Vm::new();
     vm.run();
 }

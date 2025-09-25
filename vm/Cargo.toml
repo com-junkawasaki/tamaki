@@ -9,3 +9,4 @@ virtual_hardware = { path = "virtual_hardware" }
 virtual_network = { path = "virtual_network" }
 memory_system = { path = "memory_system" }
 io_interface = { path = "io_interface" }
+von_neumann_core = { path = "execution_engine/von_neumann_core" }

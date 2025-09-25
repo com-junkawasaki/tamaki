@@ -5,3 +5,4 @@ edition = "2021"
 
 [dependencies]
 vm_types = { path = "../../../vm_types" }
+memory_system = { path = "../../../vm/memory_system" }

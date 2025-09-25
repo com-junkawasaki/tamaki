@@ -2,28 +2,29 @@
 //! This is the main library for the Digital Computing System VM.
 //! It integrates all the other components into a cohesive system.
 
-use execution_engine::ExecutionEngine;
-use io_interface::IoInterface;
-use memory_system::MemorySystem;
-use virtual_hardware::ComputeTile;
-use virtual_network::VirtualNetwork;
+use memory_system::{MemorySystem, MemorySystemImpl};
+use von_neumann_core::{VonNeumannCore, VonNeumannCoreImpl};
 
 pub struct Vm {
-    // execution_engine: Box<dyn ExecutionEngine>,
-    // memory_system: Box<dyn MemorySystem>,
-    // network: Box<dyn VirtualNetwork>,
-    // io_interface: Box<dyn IoInterface>,
-    // hardware_tiles: Vec<Box<dyn ComputeTile>>,
+    memory: MemorySystemImpl,
+    core: VonNeumannCoreImpl,
 }
 
 impl Vm {
     pub fn new() -> Self {
-        Vm {}
+        Vm {
+            memory: MemorySystemImpl::new(1024), // 1KB memory
+            core: VonNeumannCoreImpl::new(),
+        }
     }
 
-    pub fn run(&self) {
+    pub fn run(&mut self) {
         println!("Starting VM...");
-        // Main VM loop will go here.
+        println!("Memory size: {} bytes", self.memory.size());
+        println!("Executing program on Von Neumann core...");
+
+        self.core.run(&mut self.memory);
+
         println!("VM finished.");
     }
 }
