@@ -31,6 +31,9 @@ pub struct Task {
     pub operation: Vec<Instruction>,
     /// A list of `TaskId`s that must be completed before this task can start.
     pub dependencies: Vec<TaskId>,
+    /// Estimated execution time in arbitrary time units.
+    /// This is used for critical path analysis and scheduling.
+    pub estimated_execution_time: u64,
 }
 
 /// Represents a full Directed Acyclic Graph of tasks.
@@ -52,4 +55,15 @@ pub struct Packet {
 pub enum IoRequest {
     Read { path: String },
     Write { path: String, data: Vec<u8> },
+}
+
+/// A hash key for memoization cache, computed from task content.
+pub type TaskHash = u64;
+
+/// Represents cached computation results for memoization.
+#[derive(Debug, Clone)]
+pub struct CachedResult {
+    pub task_hash: TaskHash,
+    pub result_data: Vec<u8>,
+    pub timestamp: u64,
 }
