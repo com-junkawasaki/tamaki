@@ -16,6 +16,7 @@ use vm_cpu::{VonNeumannCore, VonNeumannCoreImpl};
 use vm_scheduler::{DataflowRuntime, DataflowRuntimeImpl};
 use vm_types::{Dag, Task, Instruction, TaskCharacteristics, ComputationType, HardwareTile, HardwareTileType, IoInterface};
 use vm_hardware::{ComputeTile, CpuTile, GpuTile, CgraFpgaTile, PimTile};
+use vm_information_life::{LifeFormManager, LifeFormStatistics};
 use std::future::Future;
 use std::pin::Pin;
 
@@ -32,26 +33,49 @@ pub struct Vm {
     scheduler: DataflowRuntimeImpl,
     /// Available hardware compute tiles
     hardware_tiles: Vec<Box<dyn ComputeTile>>,
+    /// Autopoietic information life form ecosystem
+    life_form_manager: LifeFormManager,
 }
 
 impl Vm {
     /// Creates a new VM instance with all components initialized.
     pub fn new() -> Self {
         let hardware_tiles = Self::initialize_hardware_tiles();
+        let mut life_form_manager = LifeFormManager::new(100); // Max 100 life forms
+        life_form_manager.initialize_population(20); // Start with 20 life forms
 
         Vm {
             memory: MemorySystemImpl::new(1024), // 1KB memory
             cpu: VonNeumannCoreImpl::new(),
             scheduler: DataflowRuntimeImpl::new(),
             hardware_tiles,
+            life_form_manager,
         }
     }
 
     /// Executes the VM's demonstration program.
     ///
     /// This runs a comprehensive test that exercises all VM components:
-    /// sequential execution, DAG scheduling, memoization, and hardware dispatch.
+    /// sequential execution, DAG scheduling, memoization, hardware dispatch,
+    /// and autopoietic information life form metabolism.
     pub fn run(&mut self) {
+        // Run autopoietic metabolism cycles
+        println!("\n=== Autopoietic Information Life Form Metabolism ===");
+        for cycle in 0..10 {
+            println!("🌿 Life Form Metabolism Cycle {}", cycle + 1);
+            self.life_form_manager.simulation_step();
+
+            let stats = self.life_form_manager.get_statistics();
+            println!("  Population: {} life forms, Avg Energy: {:.1}, Avg Integrity: {:.2}, Generation: {}",
+                    stats.total_life_forms, stats.average_energy, stats.average_integrity, stats.generation);
+
+            // Generate tasks from life forms
+            if let Some(life_form) = self.life_form_manager.get_population().life_forms.get(0) {
+                let task = life_form.generate_task();
+                println!("  Generated task: {:?} for life form {}", task.characteristics.computation_type, life_form.id);
+            }
+        }
+
         let test_dag = self.create_test_dag();
         self.run_with_dag(test_dag, false).unwrap();
     }
@@ -122,7 +146,18 @@ impl Vm {
             }
         }
 
+        // Autopoietic metabolism - ongoing life form evolution
         if verbose {
+            println!("\n=== Ongoing Autopoietic Metabolism ===");
+        }
+        for _ in 0..3 {
+            self.life_form_manager.simulation_step();
+        }
+
+        let final_stats = self.life_form_manager.get_statistics();
+        if verbose {
+            println!("Final life form population: {} (energy: {:.1}, integrity: {:.2})",
+                    final_stats.total_life_forms, final_stats.average_energy, final_stats.average_integrity);
             println!("\n✅ VM execution completed");
         }
         Ok(())
@@ -135,12 +170,16 @@ impl Vm {
     /// - GPU Tile (ID 1): High-performance parallel computing
     /// - CGRA/FPGA Tile (ID 2): Reconfigurable logic computing
     /// - PIM Tile (ID 3): Processing-in-memory computing
+    /// - LLM Tile (ID 4): Large Language Model inference and generation
+    /// - CodeGen Tile (ID 5): AI-powered code generation and analysis
     fn initialize_hardware_tiles() -> Vec<Box<dyn ComputeTile>> {
         vec![
             Box::new(CpuTile::new(0)),
             Box::new(GpuTile::new(1)),
             Box::new(CgraFpgaTile::new(2)),
             Box::new(PimTile::new(3)),
+            Box::new(vm_hardware::LLMTile::new(4)),
+            Box::new(vm_hardware::CodeGenTile::new(5)),
         ]
     }
 
@@ -205,7 +244,33 @@ impl Vm {
             },
         };
 
-        Dag { tasks: vec![task0, task1, task2, task3] }
+        let task4 = Task {
+            id: 4,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 300,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::LLMInference,
+                data_size: 2048, // Text input size
+                parallelism_factor: 1, // Sequential token processing
+                memory_intensity: 0.7, // High memory usage for model context
+            },
+        };
+
+        let task5 = Task {
+            id: 5,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 200,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::CodeGeneration,
+                data_size: 1024, // Code specification size
+                parallelism_factor: 2, // Some parallel analysis
+                memory_intensity: 0.6, // Moderate memory for AST and analysis
+            },
+        };
+
+        Dag { tasks: vec![task0, task1, task2, task3, task4, task5] }
     }
 }
 
@@ -245,6 +310,8 @@ fn tile_type_name(tile_type: HardwareTileType) -> &'static str {
         HardwareTileType::GPU => "GPU",
         HardwareTileType::CgraFpga => "CGRA/FPGA",
         HardwareTileType::PIM => "PIM",
+        HardwareTileType::LLM => "LLM",
+        HardwareTileType::CodeGen => "CodeGen",
     }
 }
 

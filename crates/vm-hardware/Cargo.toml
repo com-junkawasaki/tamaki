@@ -11,3 +11,4 @@ path = "src/lib.rs"
 
 [dependencies]
 vm_types = { path = "../vm-types" }
+vm-information-life = { path = "../vm-information-life" }

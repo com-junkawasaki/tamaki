@@ -138,6 +138,8 @@ pub enum ComputationType {
     HighlyParallel,     // GPU-like parallel processing
     Reconfigurable,     // FPGA/CGRA adaptable logic
     MemoryBound,        // PIM memory-intensive operations
+    LLMInference,       // Large Language Model inference and generation
+    CodeGeneration,     // AI-powered code generation and analysis
 }
 
 /// Characteristics of a computational task for hardware selection.
@@ -156,6 +158,8 @@ pub enum HardwareTileType {
     GPU,
     CgraFpga,
     PIM,
+    LLM,                // Large Language Model specialized hardware
+    CodeGen,            // Code generation and analysis hardware
 }
 
 /// Characteristics and capabilities of a hardware tile.

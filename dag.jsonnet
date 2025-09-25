@@ -41,6 +41,10 @@ local dag = {
         dag.node('GPU_Tile', 'Tile for highly parallel computations. Arithmetic intensity: 0.9, Memory bandwidth: 0.1.'),
         dag.node('CGRA_FPGA_Tile', 'Tile for reconfigurable computing. 5-15x speedup for hot paths.'),
         dag.node('PIM_Tile', 'Processing-in-Memory tile for data-intensive tasks. 30-50% reduction in memory round trips.'),
+        dag.node('LLM_Tile', 'Specialized hardware for Large Language Model inference and generation. ' +
+                           'Token processing with 256 tensor cores, 500GB/s memory bandwidth for model parameters.'),
+        dag.node('CodeGen_Tile', 'AI-powered code generation and analysis hardware. ' +
+                              '64 specialized cores for AST analysis, 200GB/s bandwidth for code processing.'),
       ]),
       dag.node('VirtualNetwork', 'Simulates the ring-tree topology with small-world shortcuts for inter-tile communication. ' +
                                  '50-70% hop reduction via Watts-Strogatz model (p=0.02, k=4).'),
@@ -53,6 +57,16 @@ local dag = {
       ]),
       dag.node('IO_Interface', 'Interface for communication between the VM and the Host system. ' +
                               'RPC with zero-copy for small messages, RDMA for large blocks.'),
+      dag.node('InformationLifeForm', 'Autopoietic information life forms that maintain their structure and evolve. ' +
+                                     'Self-replicating entities with metabolism, adaptation, and evolutionary mechanisms. ' +
+                                     'Population dynamics with energy-based selection and environmental pressure.', [
+        dag.node('LifeFormManager', 'Manages the ecosystem of information life forms. ' +
+                                   'Handles metabolism cycles, reproduction, and evolutionary selection.'),
+        dag.node('LifeFormPopulation', 'Collection of life forms with generation tracking and environmental fitness. ' +
+                                      'Energy redistribution and population control mechanisms.'),
+        dag.node('IndividualLifeForm', 'Single autopoietic entity with genome, energy, integrity, and adaptation. ' +
+                                      'Self-repair, replication, and communication capabilities.'),
+      ]),
     ]),
   ],
 
@@ -64,6 +78,8 @@ local dag = {
     dag.edge('VM.ExecutionEngine.DataflowRuntime.TaskScheduler', 'VM.VirtualHardware.GPU_Tile', 'dispatch_task'),
     dag.edge('VM.ExecutionEngine.DataflowRuntime.TaskScheduler', 'VM.VirtualHardware.CGRA_FPGA_Tile', 'dispatch_task'),
     dag.edge('VM.ExecutionEngine.DataflowRuntime.TaskScheduler', 'VM.VirtualHardware.PIM_Tile', 'dispatch_task'),
+    dag.edge('VM.ExecutionEngine.DataflowRuntime.TaskScheduler', 'VM.VirtualHardware.LLM_Tile', 'dispatch_llm_task'),
+    dag.edge('VM.ExecutionEngine.DataflowRuntime.TaskScheduler', 'VM.VirtualHardware.CodeGen_Tile', 'dispatch_codegen_task'),
 
     // Memoization/Caching flow
     dag.edge('VM.ExecutionEngine.DataflowRuntime.MemoizationEngine', 'VM.MemorySystem.ContentAddressableCache', 'lookup/store'),
@@ -77,10 +93,20 @@ local dag = {
     // Network communication flow
     dag.edge('VM.VirtualHardware.CPU_Tile', 'VM.VirtualNetwork', 'network_request'),
     dag.edge('VM.VirtualHardware.GPU_Tile', 'VM.VirtualNetwork', 'network_request'),
-    // ... other tiles
+    dag.edge('VM.VirtualHardware.CGRA_FPGA_Tile', 'VM.VirtualNetwork', 'network_request'),
+    dag.edge('VM.VirtualHardware.PIM_Tile', 'VM.VirtualNetwork', 'network_request'),
+    dag.edge('VM.VirtualHardware.LLM_Tile', 'VM.VirtualNetwork', 'network_request'),
+    dag.edge('VM.VirtualHardware.CodeGen_Tile', 'VM.VirtualNetwork', 'network_request'),
 
     // IO flow
     dag.edge('VM.IO_Interface', 'HostSystem', 'io_request/response'),
+
+    // Information Life Form metabolism flow
+    dag.edge('VM.ExecutionEngine', 'VM.InformationLifeForm.LifeFormManager', 'metabolism_trigger'),
+    dag.edge('VM.InformationLifeForm.LifeFormManager', 'VM.InformationLifeForm.LifeFormPopulation', 'population_update'),
+    dag.edge('VM.InformationLifeForm.LifeFormPopulation', 'VM.InformationLifeForm.IndividualLifeForm', 'life_cycle'),
+    dag.edge('VM.InformationLifeForm.IndividualLifeForm', 'VM.LLM_Tile', 'task_generation'),
+    dag.edge('VM.InformationLifeForm.IndividualLifeForm', 'VM.CodeGen_Tile', 'code_evolution'),
   ],
 
   // --- Development Process ---

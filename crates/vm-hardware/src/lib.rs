@@ -56,6 +56,8 @@ impl CpuTile {
             ComputationType::HighlyParallel => 1.5,     // CPU can handle but not optimal
             ComputationType::Reconfigurable => 2.0,     // CPU not great for this
             ComputationType::MemoryBound => 1.2,        // Decent memory performance
+            ComputationType::LLMInference => 1.8,       // CPU can handle but not optimal for LLM
+            ComputationType::CodeGeneration => 1.6,     // CPU can handle code analysis
         };
 
         // Factor in parallelism and data size
@@ -148,6 +150,8 @@ impl CgraFpgaTile {
             ComputationType::HighlyParallel => (1.2, false),  // Decent at parallel tasks
             ComputationType::Reconfigurable => (0.2, true),   // Excellent for reconfigurable logic
             ComputationType::MemoryBound => (1.5, true),      // Can be optimized for memory patterns
+            ComputationType::LLMInference => (1.0, true),     // Can be optimized for token processing
+            ComputationType::CodeGeneration => (0.5, true),   // Excellent for code transformation
         };
 
         // Add reconfiguration overhead if needed
@@ -267,6 +271,8 @@ impl PimTile {
             ComputationType::HighlyParallel => 2.0,     // PIM not optimized for parallelism
             ComputationType::Reconfigurable => 1.8,     // Limited reconfiguration capability
             ComputationType::MemoryBound => 0.05,      // Near-zero latency for memory operations
+            ComputationType::LLMInference => 0.3,       // Good for token embeddings
+            ComputationType::CodeGeneration => 1.2,     // Can handle code analysis
         };
 
         // Memory intensity greatly affects PIM performance
@@ -413,6 +419,8 @@ impl GpuTile {
             ComputationType::HighlyParallel => 0.3,     // Excellent for parallel workloads
             ComputationType::Reconfigurable => 1.5,     // Can handle but not specialized
             ComputationType::MemoryBound => 0.8,        // Good memory bandwidth helps
+            ComputationType::LLMInference => 0.4,       // Good for parallel token processing
+            ComputationType::CodeGeneration => 1.3,     // Can handle parallel analysis
         };
 
         // Factor in parallelism (GPU benefits greatly from high parallelism)
@@ -480,6 +488,318 @@ impl ComputeTile for GpuTile {
 
     fn is_available(&self) -> bool {
         self.current_load < 0.95 // GPU can handle higher loads but becomes unstable
+    }
+
+    fn get_current_load(&self) -> f32 {
+        self.current_load
+    }
+
+    fn update_load(&mut self, new_load: f32) {
+        self.current_load = new_load.max(0.0).min(1.0);
+        self.characteristics.current_load = self.current_load;
+    }
+}
+
+// Merkle DAG: vm.VirtualHardware.LLM_Tile
+/// LLM Tile - Specialized hardware for Large Language Model inference and generation.
+pub struct LLMTile {
+    pub id: u32,
+    pub characteristics: HardwareCharacteristics,
+    pub current_load: f32,
+    pub model_context: Vec<u8>, // Simulated model weights and context
+    pub token_buffer: Vec<String>, // Token processing buffer
+}
+
+impl LLMTile {
+    /// Create a new LLM tile with the given ID.
+    pub fn new(id: u32) -> Self {
+        LLMTile {
+            id,
+            characteristics: HardwareCharacteristics {
+                tile_type: HardwareTileType::LLM,
+                compute_units: 256,      // Many tensor cores for LLM processing
+                memory_bandwidth: 500_000, // High bandwidth for model parameters
+                power_efficiency: 0.4,   // LLM processing is power intensive
+                current_load: 0.0,
+            },
+            current_load: 0.0,
+            model_context: vec![0; 10_000_000], // 10MB model context
+            token_buffer: Vec::new(),
+        }
+    }
+
+    /// Calculate execution time for LLM tile based on token count and context size.
+    fn calculate_execution_time(&self, task: &Task) -> u64 {
+        let base_time = task.estimated_execution_time;
+
+        // LLM excels at language-related tasks
+        let type_multiplier = match task.characteristics.computation_type {
+            ComputationType::LLMInference => 0.1,     // Excellent for inference
+            ComputationType::CodeGeneration => 0.2,    // Good for code generation
+            ComputationType::GeneralPurpose => 1.5,    // Can handle but not optimal
+            ComputationType::HighlyParallel => 2.0,   // Not optimal for parallel tasks
+            ComputationType::Reconfigurable => 1.8,   // Limited reconfiguration
+            ComputationType::MemoryBound => 1.2,      // Decent memory performance
+        };
+
+        // Token processing is expensive
+        let token_count = (task.characteristics.data_size as f64 / 100.0).max(1.0); // Rough token estimation
+        let context_factor = (self.model_context.len() as f64 / task.characteristics.data_size as f64).max(0.1);
+
+        ((base_time as f64) * type_multiplier * token_count * context_factor) as u64
+    }
+
+    /// Generate result data for LLM tile (simulated AI-generated content).
+    fn generate_result(&mut self, task: &Task) -> Vec<u8> {
+        // Simulate LLM response generation
+        let response_size = (task.characteristics.data_size * 3).min(100_000); // LLM can generate more content
+
+        // Generate pseudo-random but deterministic response based on task
+        let mut response = String::new();
+        let token_count = response_size / 10; // Rough token estimation
+
+        for i in 0..token_count {
+            let token = format!("token_{}_{}", task.id, i);
+            response.push_str(&token);
+            if i < token_count - 1 {
+                response.push(' ');
+            }
+        }
+
+        response.into_bytes()
+    }
+
+    /// Calculate load impact - LLM processing creates significant load.
+    fn calculate_load_impact(&self, execution_time: u64, task: &Task) -> f32 {
+        let base_impact = execution_time as f32 / 200.0; // LLM processing is intensive
+
+        // LLM tasks create more load due to model complexity
+        let llm_factor = match task.characteristics.computation_type {
+            ComputationType::LLMInference | ComputationType::CodeGeneration => 2.0,
+            _ => 1.0,
+        };
+
+        (self.current_load + base_impact * llm_factor).min(1.0)
+    }
+
+    /// Simulate LLM token processing.
+    fn process_tokens(&mut self, task: &Task) {
+        let estimated_tokens = task.characteristics.data_size / 100;
+
+        // Clear previous tokens
+        self.token_buffer.clear();
+
+        // Simulate token generation
+        for i in 0..estimated_tokens.min(1000) {
+            let token = format!("gen_token_{}_{}", task.id, i);
+            self.token_buffer.push(token);
+        }
+    }
+}
+
+impl ComputeTile for LLMTile {
+    fn execute_task(&mut self, task: &Task) -> Result<Vec<u8>, String> {
+        if !self.is_available() {
+            return Err(format!("LLM Tile {} is not available (load: {:.2})", self.id, self.current_load));
+        }
+
+        let execution_time = self.calculate_execution_time(task);
+
+        // Process tokens
+        self.process_tokens(task);
+
+        let result = self.generate_result(task);
+        let new_load = self.calculate_load_impact(execution_time, task);
+
+        self.update_load(new_load);
+
+        let task_type = match task.characteristics.computation_type {
+            ComputationType::LLMInference => "inference",
+            ComputationType::CodeGeneration => "code generation",
+            _ => "general",
+        };
+
+        println!("🤖 LLM Tile {} executed {} task {} in {} cycles, generated {} tokens, new load: {:.2}",
+                self.id, task_type, task.id, execution_time, self.token_buffer.len(), new_load);
+
+        Ok(result)
+    }
+
+    fn get_characteristics(&self) -> &HardwareCharacteristics {
+        &self.characteristics
+    }
+
+    fn get_tile_type(&self) -> HardwareTileType {
+        HardwareTileType::LLM
+    }
+
+    fn is_available(&self) -> bool {
+        self.current_load < 0.9 // LLM tiles need headroom for complex models
+    }
+
+    fn get_current_load(&self) -> f32 {
+        self.current_load
+    }
+
+    fn update_load(&mut self, new_load: f32) {
+        self.current_load = new_load.max(0.0).min(1.0);
+        self.characteristics.current_load = self.current_load;
+    }
+}
+
+// Merkle DAG: vm.VirtualHardware.CodeGen_Tile
+/// CodeGen Tile - Specialized hardware for AI-powered code generation and analysis.
+pub struct CodeGenTile {
+    pub id: u32,
+    pub characteristics: HardwareCharacteristics,
+    pub current_load: f32,
+    pub code_buffer: Vec<String>, // Generated code storage
+    pub ast_cache: std::collections::HashMap<String, Vec<String>>, // AST analysis cache
+}
+
+impl CodeGenTile {
+    /// Create a new CodeGen tile with the given ID.
+    pub fn new(id: u32) -> Self {
+        CodeGenTile {
+            id,
+            characteristics: HardwareCharacteristics {
+                tile_type: HardwareTileType::CodeGen,
+                compute_units: 64,       // Specialized cores for code analysis
+                memory_bandwidth: 200_000, // High bandwidth for code processing
+                power_efficiency: 0.6,   // Code generation is moderately intensive
+                current_load: 0.0,
+            },
+            current_load: 0.0,
+            code_buffer: Vec::new(),
+            ast_cache: std::collections::HashMap::new(),
+        }
+    }
+
+    /// Calculate execution time for CodeGen tile based on code complexity.
+    fn calculate_execution_time(&self, task: &Task) -> u64 {
+        let base_time = task.estimated_execution_time;
+
+        // CodeGen excels at code-related tasks
+        let type_multiplier = match task.characteristics.computation_type {
+            ComputationType::CodeGeneration => 0.15,   // Excellent for code generation
+            ComputationType::LLMInference => 0.3,      // Good for inference tasks
+            ComputationType::GeneralPurpose => 1.2,    // Can handle general tasks
+            ComputationType::Reconfigurable => 0.8,   // Good for code transformation
+            ComputationType::HighlyParallel => 1.8,   // Not optimal for parallel tasks
+            ComputationType::MemoryBound => 1.5,      // Decent memory performance
+        };
+
+        // Code complexity factors
+        let complexity_factor = (task.characteristics.data_size as f64 / 1000.0).max(1.0);
+        let analysis_factor = if self.ast_cache.contains_key(&task.id.to_string()) {
+            0.7 // Cached analysis is faster
+        } else {
+            1.0
+        };
+
+        ((base_time as f64) * type_multiplier * complexity_factor * analysis_factor) as u64
+    }
+
+    /// Generate result data for CodeGen tile (simulated code generation).
+    fn generate_result(&mut self, task: &Task) -> Vec<u8> {
+        // Simulate code generation
+        let code_lines = (task.characteristics.data_size / 50).max(5);
+
+        let mut code = String::new();
+        code.push_str("fn generated_function() {\n");
+
+        for i in 0..code_lines {
+            let line = format!("    // Generated line {} for task {}\n", i + 1, task.id);
+            code.push_str(&line);
+
+            if i % 3 == 0 {
+                code.push_str("    let x = 42;\n");
+            } else if i % 3 == 1 {
+                code.push_str("    println!(\"Generated output\");\n");
+            } else {
+                code.push_str("    return x;\n");
+            }
+        }
+
+        code.push_str("}\n");
+
+        // Cache the AST structure
+        let ast = vec![
+            format!("function_node_{}", task.id),
+            format!("statements_{}", code_lines),
+            format!("complexity_level_{}", code_lines / 10),
+        ];
+        self.ast_cache.insert(task.id.to_string(), ast);
+
+        self.code_buffer.push(code.clone());
+        code.into_bytes()
+    }
+
+    /// Calculate load impact - Code generation creates moderate load.
+    fn calculate_load_impact(&self, execution_time: u64, task: &Task) -> f32 {
+        let base_impact = execution_time as f32 / 300.0; // Code generation is moderately intensive
+
+        // Code generation tasks create more load due to analysis overhead
+        let codegen_factor = match task.characteristics.computation_type {
+            ComputationType::CodeGeneration => 1.5,
+            _ => 1.0,
+        };
+
+        (self.current_load + base_impact * codegen_factor).min(1.0)
+    }
+
+    /// Simulate code analysis and transformation.
+    fn analyze_code(&mut self, task: &Task) {
+        // Simulate static analysis
+        let analysis_complexity = (task.characteristics.data_size / 1000).min(100);
+
+        for i in 0..analysis_complexity {
+            // Simulate AST parsing, type checking, etc.
+            let analysis_step = format!("analysis_step_{}", i);
+            // In a real implementation, this would perform actual code analysis
+            let _ = analysis_step;
+        }
+    }
+}
+
+impl ComputeTile for CodeGenTile {
+    fn execute_task(&mut self, task: &Task) -> Result<Vec<u8>, String> {
+        if !self.is_available() {
+            return Err(format!("CodeGen Tile {} is not available (load: {:.2})", self.id, self.current_load));
+        }
+
+        let execution_time = self.calculate_execution_time(task);
+
+        // Perform code analysis
+        self.analyze_code(task);
+
+        let result = self.generate_result(task);
+        let new_load = self.calculate_load_impact(execution_time, task);
+
+        self.update_load(new_load);
+
+        let task_type = match task.characteristics.computation_type {
+            ComputationType::CodeGeneration => "code generation",
+            _ => "analysis",
+        };
+
+        println!("⚙️ CodeGen Tile {} executed {} task {} in {} cycles, cached analysis: {}, new load: {:.2}",
+                self.id, task_type, task.id, execution_time,
+                self.ast_cache.contains_key(&task.id.to_string()), new_load);
+
+        Ok(result)
+    }
+
+    fn get_characteristics(&self) -> &HardwareCharacteristics {
+        &self.characteristics
+    }
+
+    fn get_tile_type(&self) -> HardwareTileType {
+        HardwareTileType::CodeGen
+    }
+
+    fn is_available(&self) -> bool {
+        self.current_load < 0.85 // CodeGen tiles need headroom for compilation
     }
 
     fn get_current_load(&self) -> f32 {

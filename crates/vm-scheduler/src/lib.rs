@@ -392,6 +392,8 @@ impl DataflowRuntimeImpl {
             (ComputationType::HighlyParallel, HardwareTileType::GPU) => 1.0,
             (ComputationType::Reconfigurable, HardwareTileType::CgraFpga) => 1.0,
             (ComputationType::MemoryBound, HardwareTileType::PIM) => 1.0,
+            (ComputationType::LLMInference, HardwareTileType::LLM) => 1.0,
+            (ComputationType::CodeGeneration, HardwareTileType::CodeGen) => 1.0,
             // Partial compatibility
             (ComputationType::GeneralPurpose, _) => 0.6, // CPU can run most things
             (ComputationType::HighlyParallel, HardwareTileType::CPU) => 0.3, // CPU can simulate parallelism
@@ -442,6 +444,22 @@ impl DataflowRuntimeImpl {
             HardwareTileType::CgraFpga => {
                 // CGRA/FPGA is balanced
                 0.8
+            }
+            HardwareTileType::LLM => {
+                // LLM tiles handle text/sequence data well
+                if task_chars.memory_intensity > 0.4 {
+                    0.9
+                } else {
+                    0.7
+                }
+            }
+            HardwareTileType::CodeGen => {
+                // CodeGen tiles handle structured data well
+                if task_chars.memory_intensity > 0.3 {
+                    0.8
+                } else {
+                    0.6
+                }
             }
         };
 
@@ -496,6 +514,8 @@ impl DataflowRuntimeImpl {
             HardwareTileType::GPU => 0.7,  // GPUs have good internal interconnect
             HardwareTileType::CgraFpga => 0.6, // FPGAs have configurable interconnect
             HardwareTileType::PIM => 0.8,  // PIM has memory-local communication
+            HardwareTileType::LLM => 0.7,  // LLMs have good sequential communication
+            HardwareTileType::CodeGen => 0.8, // CodeGen has structured communication
         };
 
         (communication_cost * (1.0 - tile_communication_efficiency)).min(1.0)

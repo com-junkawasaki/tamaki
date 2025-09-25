@@ -551,6 +551,8 @@ async fn run_utilization_analysis(scheduler: &DataflowRuntimeImpl, dag: &Dag) ->
             vm_types::HardwareTileType::GPU => "GPU",
             vm_types::HardwareTileType::CgraFpga => "CGRA/FPGA",
             vm_types::HardwareTileType::PIM => "PIM",
+            vm_types::HardwareTileType::LLM => "LLM",
+            vm_types::HardwareTileType::CodeGen => "CodeGen",
         };
         println!("    {} Tile: {:.1}% utilization", tile_name, utilization * 100.0);
     }

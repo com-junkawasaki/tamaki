@@ -10,6 +10,7 @@ members = [
     "crates/vm-hardware",
     "crates/vm-cli",
     "crates/vm-benchmarks",
+    "crates/vm-information-life",
 ]
 
 [profile.release]
