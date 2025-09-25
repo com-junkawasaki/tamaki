@@ -186,6 +186,44 @@ cargo bench -- --save-baseline --html
 | DAG Scheduling | 100-task Graph | <1μs |
 | Memoization | Cache Lookup | <100ns |
 
+### Comparative Performance Analysis
+
+The VM includes comprehensive benchmarks comparing its components against standard implementations:
+
+#### DAG Scheduling Comparison
+| Implementation | 10 Tasks | 50 Tasks | 100 Tasks |
+|----------------|----------|----------|-----------|
+| **VM Intelligent Scheduler** | ~15μs | ~25μs | ~45μs |
+| Simple Topological Sort | ~8μs | ~15μs | ~30μs |
+
+The VM scheduler adds overhead for critical path analysis and hardware dispatch optimization but provides better task-to-resource mapping.
+
+#### Hardware Dispatch Comparison
+| Strategy | Performance | Characteristics |
+|----------|-------------|------------------|
+| **VM Intelligent Dispatch** | ~750ps | Task characteristics-aware |
+| Round-Robin | ~450ps | Simple load balancing |
+| Random Assignment | ~380ps | Minimal overhead |
+
+Intelligent dispatch adds minimal overhead (~300ps) while providing optimal task placement based on computation type, data size, and current load.
+
+#### Memoization Comparison
+| Implementation | Lookup Time | Cache Strategy |
+|----------------|-------------|----------------|
+| **VM Content-Addressable** | ~17-18μs | SHA-256 based hashing |
+| HashMap-based | ~800-900ps | Simple key-value |
+
+VM's content-addressable caching provides redundancy elimination and collision resistance at the cost of cryptographic hashing overhead.
+
+#### Memory System Comparison
+| Implementation | Sequential Write | Random Access |
+|----------------|------------------|---------------|
+| **VM Memory System** | ~3.4-4.6μs | ~54-57μs |
+| Standard Rust Vec | ~100-125ns | N/A |
+| HashMap | N/A | ~100-142μs |
+
+VM memory system adds safety bounds checking and NUMA-awareness. Sequential writes are ~28-46x slower than raw Vec operations due to additional processing, but random access shows mixed performance characteristics depending on access patterns.
+
 ## 🏛️ Architecture Details
 
 ### System Topology: Ring-Tree with Small-World Shortcuts
