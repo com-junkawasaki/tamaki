@@ -1,10 +1,10 @@
-# Kotodama - EDVAC and Von Neumann Architecture-Based Digital Computing System: A Modern Approach with Data Flow and Small-World Networks
+# Tamaki: An Autopoietic Computing System - EDVAC and Von Neumann Architecture-Based Digital Computing System: A Modern Approach with Data Flow and Small-World Networks
 
 ## Abstract
 
 This paper presents a modern digital computing system architecture that builds upon the foundational principles of EDVAC (Electronic Discrete Variable Automatic Computer) and Von Neumann architecture, while incorporating contemporary concepts such as data flow execution, heterogeneous computing tiles, and small-world network topologies. The proposed system maintains the sequential execution model of Von Neumann machines as its core, but enhances it with data flow DAG (Directed Acyclic Graph) runtime for task-level parallelism and memoization.
 
-The architecture features a ring-tree topology with small-world shortcuts, heterogeneous computing tiles (CPU, GPU, CGRA/FPGA, and PIM), and content-addressable caching for redundancy elimination. Through critical path scheduling, NUMA-aware placement, and proximity computing, the system achieves significant performance improvements while maintaining implementation feasibility with current hardware components.
+The architecture features a ring-tree (円相) topology with small-world shortcuts, heterogeneous computing tiles (CPU, GPU, CGRA/FPGA, and PIM), and content-addressable caching for redundancy elimination. Through critical path scheduling, NUMA-aware placement, and proximity computing, the system achieves significant performance improvements while maintaining implementation feasibility with current hardware components.
 
 We demonstrate that this approach can reduce average hop counts by 30-70%, eliminate 10-40% of redundant computations through memoization, and provide 2-5x overall performance improvements for general DAG pipelines, with potential for even greater gains in data-intensive workloads.
 
@@ -28,7 +28,7 @@ Traditional Von Neumann architectures, while reliable and well-understood, are i
 
 This work makes the following key contributions:
 1. A hybrid architecture that combines Von Neumann sequential execution with data flow parallelism
-2. Ring-tree topology with small-world shortcuts for optimized communication
+2. Ring-tree (円相) topology with small-world shortcuts for optimized communication
 3. Heterogeneous computing tiles with proximity computing capabilities
 4. Content-addressable memoization for redundant computation elimination
 5. Critical path-aware scheduling with NUMA optimization
