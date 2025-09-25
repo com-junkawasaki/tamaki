@@ -2,6 +2,7 @@
 resolver = "2" # Use the edition 2021 resolver
 members = [
     "vm",
+    "vm_types",
     "vm/execution_engine",
     "vm/execution_engine/von_neumann_core",
     "vm/execution_engine/dataflow_runtime",
