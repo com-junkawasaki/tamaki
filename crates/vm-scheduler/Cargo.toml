@@ -11,3 +11,4 @@ path = "src/lib.rs"
 
 [dependencies]
 vm_types = { path = "../vm-types" }
+twox-hash = { workspace = true, optional = true }

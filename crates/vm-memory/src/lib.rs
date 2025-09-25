@@ -7,26 +7,50 @@ pub trait MemorySystem {
 }
 pub struct MemorySystemImpl {
     memory: Vec<u8>,
+    safe_mode: bool, // Performance optimization flag
 }
 
 impl MemorySystemImpl {
     /// Creates a new memory system with a given size in bytes.
     pub fn new(size: usize) -> Self {
+        Self::with_performance_mode(size, true) // Default to safe mode
+    }
+
+    /// Creates a new memory system with performance mode control.
+    pub fn with_performance_mode(size: usize, safe_mode: bool) -> Self {
         Self {
             memory: vec![0; size],
+            safe_mode,
         }
     }
 }
 
 impl MemorySystem for MemorySystemImpl {
     fn read(&self, address: u64) -> u8 {
-        // Basic bounds checking
-        self.memory.get(address as usize).copied().unwrap_or(0)
+        if self.safe_mode {
+            // Safe mode: Bounds checking
+            self.memory.get(address as usize).copied().unwrap_or(0)
+        } else {
+            // Fast mode: Direct access (bounds checking via modulo)
+            let len = self.memory.len();
+            unsafe {
+                *self.memory.get_unchecked(address as usize % len)
+            }
+        }
     }
 
     fn write(&mut self, address: u64, value: u8) {
-        if let Some(mem) = self.memory.get_mut(address as usize) {
-            *mem = value;
+        if self.safe_mode {
+            // Safe mode: Bounds checking
+            if let Some(mem) = self.memory.get_mut(address as usize) {
+                *mem = value;
+            }
+        } else {
+            // Fast mode: Direct access (bounds checking via modulo)
+            let len = self.memory.len();
+            unsafe {
+                *self.memory.get_unchecked_mut(address as usize % len) = value;
+            }
         }
     }
 
