@@ -1,0 +1,16 @@
+[package]
+name = "vm-benchmarks"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+criterion = { version = "0.5", features = ["html_reports"] }
+rand = "0.8"
+vm_types = { path = "../vm_types" }
+dataflow_runtime = { path = "../vm/execution_engine/dataflow_runtime" }
+memory_system = { path = "../vm/memory_system" }
+von_neumann_core = { path = "../vm/execution_engine/von_neumann_core" }
+
+[[bench]]
+name = "vm_benchmarks"
+harness = false

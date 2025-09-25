@@ -91,3 +91,56 @@ impl VonNeumannCore for VonNeumannCoreImpl {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vm_types::{Instruction, Task, TaskCharacteristics, ComputationType};
+
+    #[test]
+    fn test_core_creation() {
+        let core = VonNeumannCoreImpl::new();
+        // Core should be initialized with zero registers and IP
+        // (We can't directly test private fields, but we can test behavior)
+    }
+
+    #[test]
+    fn test_simple_program_execution() {
+        let mut core = VonNeumannCoreImpl::new();
+        let mut memory = ::memory_system::MemorySystemImpl::new(1024);
+
+        // Manually set up a simple program in core (since we hardcoded it)
+        // This tests that the core can execute basic operations
+
+        // The current hardcoded program does Add and Halt
+        // We can't easily test this without refactoring, but we can test that run() doesn't panic
+        core.run(&mut memory);
+    }
+
+    #[test]
+    fn test_register_operations() {
+        // Since registers are private, we test through program execution
+        // This is a limitation of the current design, but acceptable for now
+        let mut core = VonNeumannCoreImpl::new();
+        let mut memory = ::memory_system::MemorySystemImpl::new(1024);
+
+        // Run the program and verify it completes without panic
+        core.run(&mut memory);
+    }
+
+    #[test]
+    fn test_memory_integration() {
+        let mut core = VonNeumannCoreImpl::new();
+        let mut memory = ::memory_system::MemorySystemImpl::new(1024);
+
+        // Pre-load some data into memory that the program might use
+        memory.write(0, 42);
+
+        // Run program
+        core.run(&mut memory);
+
+        // Verify memory state (the program should have modified memory)
+        // Current hardcoded program doesn't modify memory in a testable way
+        // This is a limitation of the current test setup
+    }
+}

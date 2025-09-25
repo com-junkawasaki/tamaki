@@ -395,3 +395,150 @@ impl DataflowRuntimeImpl {
         Ok(prioritized)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vm_types::{Task, TaskCharacteristics, ComputationType};
+
+    fn create_test_task(id: TaskId, deps: Vec<TaskId>, exec_time: u64, comp_type: ComputationType) -> Task {
+        Task {
+            id,
+            operation: vec![vm_types::Instruction::Halt],
+            dependencies: deps,
+            estimated_execution_time: exec_time,
+            characteristics: TaskCharacteristics {
+                computation_type: comp_type,
+                data_size: 1024,
+                parallelism_factor: 1,
+                memory_intensity: 0.5,
+            },
+        }
+    }
+
+    #[test]
+    fn test_topological_sort_simple() {
+        let runtime = DataflowRuntimeImpl::new();
+
+        let task0 = create_test_task(0, vec![], 1, ComputationType::GeneralPurpose);
+        let task1 = create_test_task(1, vec![0], 1, ComputationType::GeneralPurpose);
+        let task2 = create_test_task(2, vec![0], 1, ComputationType::GeneralPurpose);
+        let task3 = create_test_task(3, vec![1, 2], 1, ComputationType::GeneralPurpose);
+
+        let dag = Dag {
+            tasks: vec![task0, task1, task2, task3],
+        };
+
+        let result = runtime.topological_sort(&dag);
+        assert!(result.is_ok());
+
+        let order = result.unwrap();
+        // Verify topological order: 0 before 1 and 2, 1 and 2 before 3
+        assert!(order.iter().position(|&x| x == 0).unwrap() < order.iter().position(|&x| x == 1).unwrap());
+        assert!(order.iter().position(|&x| x == 0).unwrap() < order.iter().position(|&x| x == 2).unwrap());
+        assert!(order.iter().position(|&x| x == 1).unwrap() < order.iter().position(|&x| x == 3).unwrap());
+        assert!(order.iter().position(|&x| x == 2).unwrap() < order.iter().position(|&x| x == 3).unwrap());
+    }
+
+    #[test]
+    fn test_topological_sort_cycle_detection() {
+        let runtime = DataflowRuntimeImpl::new();
+
+        // Create a cycle: 0 -> 1 -> 2 -> 0
+        let task0 = create_test_task(0, vec![2], 1, ComputationType::GeneralPurpose);
+        let task1 = create_test_task(1, vec![0], 1, ComputationType::GeneralPurpose);
+        let task2 = create_test_task(2, vec![1], 1, ComputationType::GeneralPurpose);
+
+        let dag = Dag {
+            tasks: vec![task0, task1, task2],
+        };
+
+        let result = runtime.topological_sort(&dag);
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "DAG contains cycles".to_string());
+    }
+
+    #[test]
+    fn test_critical_path_calculation() {
+        let runtime = DataflowRuntimeImpl::new();
+
+        // Create tasks with different execution times to test critical path
+        // Task 0 (2 time units) -> Task 1 (1 time unit) -> Task 3 (2 time units) = 5 total
+        // Task 0 (2 time units) -> Task 2 (3 time units) -> Task 3 (2 time units) = 7 total (critical path)
+        let task0 = create_test_task(0, vec![], 2, ComputationType::GeneralPurpose);
+        let task1 = create_test_task(1, vec![0], 1, ComputationType::GeneralPurpose);
+        let task2 = create_test_task(2, vec![0], 3, ComputationType::GeneralPurpose);
+        let task3 = create_test_task(3, vec![1, 2], 2, ComputationType::GeneralPurpose);
+
+        let dag = Dag {
+            tasks: vec![task0, task1, task2, task3],
+        };
+
+        let topo_order = runtime.topological_sort(&dag).unwrap();
+
+        let (est, eft) = runtime.calculate_earliest_times(&dag, &topo_order).unwrap();
+        let (lst, lft) = runtime.calculate_latest_times(&dag, &topo_order, &eft).unwrap();
+
+        let critical_tasks = runtime.find_critical_path_tasks(&dag, &est, &lst).unwrap();
+
+        // Critical path should be [0, 2, 3] (slack = 0)
+        assert_eq!(critical_tasks.len(), 3);
+        assert!(critical_tasks.contains(&0));
+        assert!(critical_tasks.contains(&2));
+        assert!(critical_tasks.contains(&3));
+        assert!(!critical_tasks.contains(&1)); // Task 1 has slack
+    }
+
+    #[test]
+    fn test_hardware_matching() {
+        let runtime = DataflowRuntimeImpl::new();
+
+        // Test CPU task with CPU tile
+        let cpu_task = Task {
+            id: 1,
+            operation: vec![],
+            dependencies: vec![],
+            estimated_execution_time: 100,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::GeneralPurpose,
+                data_size: 1024,
+                parallelism_factor: 1,
+                memory_intensity: 0.1,
+            },
+        };
+
+        let cpu_tile = vm_types::HardwareTile {
+            id: 0,
+            characteristics: vm_types::HardwareCharacteristics {
+                tile_type: vm_types::HardwareTileType::CPU,
+                compute_units: 8,
+                memory_bandwidth: 50_000_000_000,
+                power_efficiency: 0.8,
+                current_load: 0.2,
+            },
+            is_available: true,
+        };
+
+        let score = runtime.calculate_hardware_match_score(&cpu_task.characteristics, &cpu_tile.characteristics);
+        assert!(score > 0.8); // Should be a very good match
+    }
+
+    #[test]
+    fn test_memoization() {
+        let mut runtime = DataflowRuntimeImpl::new();
+
+        let task = create_test_task(42, vec![], 100, ComputationType::GeneralPurpose);
+
+        // First time should not be in cache
+        let hash = runtime.memoization_engine.compute_task_hash(&task);
+        assert!(runtime.memoization_engine.check_cache(hash).is_none());
+
+        // Store a result
+        runtime.cache_task_result(&task, vec![1, 2, 3, 4]);
+
+        // Now should be in cache
+        let cached = runtime.memoization_engine.check_cache(hash);
+        assert!(cached.is_some());
+        assert_eq!(cached.unwrap().result_data, vec![1, 2, 3, 4]);
+    }
+}

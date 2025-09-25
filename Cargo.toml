@@ -14,6 +14,7 @@ members = [
     "vm/virtual_network",
     "vm/memory_system",
     "vm/io_interface",
+    "benchmarks",
 ]
 
 [profile.release]
@@ -21,3 +22,11 @@ lto = true
 codegen-units = 1
 opt-level = 3
 strip = true
+
+[profile.bench]
+lto = true
+codegen-units = 1
+opt-level = 3
+
+[workspace.dependencies]
+criterion = { version = "0.5", features = ["html_reports"] }

@@ -63,11 +63,64 @@ pub enum IoRequest {
 pub type TaskHash = u64;
 
 /// Represents cached computation results for memoization.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CachedResult {
     pub task_hash: TaskHash,
     pub result_data: Vec<u8>,
     pub timestamp: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_instruction_debug() {
+        let load = Instruction::Load { dest_reg: 1, addr: 100 };
+        assert!(format!("{:?}", load).contains("Load"));
+    }
+
+    #[test]
+    fn test_task_creation() {
+        let task = Task {
+            id: 42,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![1, 2, 3],
+            estimated_execution_time: 100,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::GeneralPurpose,
+                data_size: 1024,
+                parallelism_factor: 1,
+                memory_intensity: 0.5,
+            },
+        };
+
+        assert_eq!(task.id, 42);
+        assert_eq!(task.operation.len(), 1);
+        assert_eq!(task.dependencies, vec![1, 2, 3]);
+        assert_eq!(task.estimated_execution_time, 100);
+        assert_eq!(task.characteristics.computation_type, ComputationType::GeneralPurpose);
+    }
+
+    #[test]
+    fn test_dag_creation() {
+        let task = Task {
+            id: 1,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 50,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::GeneralPurpose,
+                data_size: 512,
+                parallelism_factor: 1,
+                memory_intensity: 0.3,
+            },
+        };
+
+        let dag = Dag { tasks: vec![task] };
+        assert_eq!(dag.tasks.len(), 1);
+        assert_eq!(dag.tasks[0].id, 1);
+    }
 }
 
 /// Types of computation that tasks can perform.
