@@ -74,7 +74,7 @@ Validated Results: Our complete Rust prototype implementation demonstrates 5.7x 
 
         "license": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
 
-        "comments": "Complete implementation and validation results included. Source code available at: https://github.com/jun784/junkawasaki-digital-computing-system"
+        "comments": "Complete implementation and validation results included. Source code available at: https://github.com/com-junkawasaki/tamaki"
     }
 
     return metadata
@@ -220,7 +220,7 @@ def main():
     print("4. Submit paper.tex as the MAIN PAPER")
     print("5. Upload the entire directory as supplementary material")
 
-    print(f"\n🔗 Repository: https://github.com/jun784/junkawasaki-digital-computing-system")
+    print(f"\n🔗 Repository: https://github.com/com-junkawasaki/tamaki")
 
 if __name__ == "__main__":
     main()

@@ -13,7 +13,7 @@
 ## Submission Metadata:
 - **Title**: Tamaki: An Autopoietic Computing System - EDVAC and Von Neumann Architecture-Based Digital Computing...
 - **Categories**: cs.AR, cs.DC, cs.PF
-- **Authors**: Jun Kawasaki (jun784@junkawasaki.com)
+- **Authors**: Jun Kawasaki (root@junkawasaki.com)
 - **License**: arXiv Non-Exclusive Distribution License
 
 ## Submission Instructions:
@@ -23,7 +23,7 @@
 2. Login with your arXiv account (or create one)
 3. Fill in the submission form:
    - Title: Copy from metadata.json
-   - Authors: Jun Kawasaki, jun784@junkawasaki.com
+   - Authors: Jun Kawasaki, root@junkawasaki.com
    - Abstract: Copy from metadata.json
    - Categories: cs.AR, cs.DC, cs.PF
    - Comments: Include link to source code repository
@@ -50,4 +50,4 @@ Email the paper.pdf to submit@arxiv.org with subject: "submit <username>"
 
 ## Repository:
 Full source code and documentation available at:
-https://github.com/jun784/junkawasaki-digital-computing-system
+https://github.com/com-junkawasaki/tamaki

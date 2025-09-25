@@ -10,7 +10,7 @@
 This source code accompanies the paper:
 > **Tamaki: An Autopoietic Computing System - EDVAC and Von Neumann Architecture-Based Digital Computing System: A Modern Approach with Data Flow and Small-World Networks**
 
-**Authors**: Jun Kawasaki
+**Authors**: Jun Kawasaki (root@junkawasaki.com)
 **Submitted to**: arXiv (cs.AR, cs.DC, cs.PF)
 **Abstract**: This paper presents a modern digital computing system architecture that builds upon the foundational principles of EDVAC and Von Neumann architecture, while incorporating contemporary concepts such as data flow execution, heterogeneous computing tiles, and small-world network topologies. Our complete Rust prototype implementation demonstrates 5.7x faster DAG scheduling, 35x better sequential memory performance, 78-85% memoization hit rates, and 288x network efficiency improvement at 65k nodes. Large-scale simulations show 35-45% energy savings while delivering 2.3x-4.7x performance improvements across ETL pipelines, ML training, video analytics, and scientific simulation workloads.
 
