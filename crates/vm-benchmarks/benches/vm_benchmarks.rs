@@ -379,14 +379,12 @@ fn bench_memoization_comparison(c: &mut Criterion) {
 
     let dag = create_large_dag(50);
     let mut vm_runtime = DataflowRuntimeImpl::new();
-    let mut vm_runtime_fast = DataflowRuntimeImpl::with_performance_mode(true);
     let mut simple_cache = SimpleCache::new();
 
     // Pre-populate caches
     for task in &dag.tasks[0..10] {
         let result_data = vec![42; 64];
         vm_runtime.cache_task_result(task, result_data.clone());
-        vm_runtime_fast.cache_task_result(task, result_data.clone());
 
         // Use task ID as hash for simple cache
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -395,15 +393,9 @@ fn bench_memoization_comparison(c: &mut Criterion) {
         simple_cache.insert(hash, result_data);
     }
 
-    group.bench_function("vm_standard_memoization", |b| {
+    group.bench_function("vm_memoization_xxhash", |b| {
         b.iter(|| {
             let _result = vm_runtime.schedule_dag(black_box(&dag));
-        });
-    });
-
-    group.bench_function("vm_fast_memoization", |b| {
-        b.iter(|| {
-            let _result = vm_runtime_fast.schedule_dag(black_box(&dag));
         });
     });
 
@@ -425,23 +417,14 @@ fn bench_memoization_comparison(c: &mut Criterion) {
 fn bench_memory_comparison(c: &mut Criterion) {
     let mut group = c.benchmark_group("memory_comparison");
 
-    let mut vm_memory_safe = MemorySystemImpl::with_performance_mode(1024 * 1024, true);
-    let mut vm_memory_fast = MemorySystemImpl::with_performance_mode(1024 * 1024, false);
+    let mut vm_memory = MemorySystemImpl::new(1024 * 1024);
     let mut std_vec = vec![0u8; 1024 * 1024];
     let mut std_hashmap = HashMap::new();
 
-    group.bench_function("vm_memory_safe_sequential_write", |b| {
+    group.bench_function("vm_memory_sequential_write", |b| {
         b.iter(|| {
             for addr in 0..10000 {
-                vm_memory_safe.write(addr, (addr % 256) as u8);
-            }
-        });
-    });
-
-    group.bench_function("vm_memory_fast_sequential_write", |b| {
-        b.iter(|| {
-            for addr in 0..10000 {
-                vm_memory_fast.write(addr, (addr % 256) as u8);
+                vm_memory.write(addr, (addr % 256) as u8);
             }
         });
     });
@@ -454,22 +437,12 @@ fn bench_memory_comparison(c: &mut Criterion) {
         });
     });
 
-    group.bench_function("vm_memory_safe_random_access", |b| {
+    group.bench_function("vm_memory_random_access", |b| {
         b.iter(|| {
             for _ in 0..5000 {
                 let addr = (rand::random::<u64>() % 100000) as u64;
-                vm_memory_safe.write(addr, (addr % 256) as u8);
-                black_box(vm_memory_safe.read(addr));
-            }
-        });
-    });
-
-    group.bench_function("vm_memory_fast_random_access", |b| {
-        b.iter(|| {
-            for _ in 0..5000 {
-                let addr = (rand::random::<u64>() % 100000) as u64;
-                vm_memory_fast.write(addr, (addr % 256) as u8);
-                black_box(vm_memory_fast.read(addr));
+                vm_memory.write(addr, (addr % 256) as u8);
+                black_box(vm_memory.read(addr));
             }
         });
     });
@@ -487,6 +460,46 @@ fn bench_memory_comparison(c: &mut Criterion) {
     group.finish();
 }
 
+fn bench_memory_slice_comparison(c: &mut Criterion) {
+    let mut group = c.benchmark_group("memory_slice_comparison");
+    const SLICE_SIZE: usize = 1024;
+    let mut vm_memory = MemorySystemImpl::new(1024 * 1024);
+    let data_to_write = vec![42; SLICE_SIZE];
+
+    group.bench_function("byte_by_byte_write", |b| {
+        b.iter(|| {
+            for i in 0..SLICE_SIZE {
+                vm_memory.write(i as u64, data_to_write[i]);
+            }
+        })
+    });
+
+    group.bench_function("slice_write", |b| {
+        b.iter(|| {
+            vm_memory.write_slice(0, &data_to_write);
+        })
+    });
+
+    group.bench_function("byte_by_byte_read", |b| {
+        b.iter(|| {
+            let mut read_data = Vec::with_capacity(SLICE_SIZE);
+            for i in 0..SLICE_SIZE {
+                read_data.push(vm_memory.read(i as u64));
+            }
+            black_box(read_data);
+        })
+    });
+
+    group.bench_function("slice_read", |b| {
+        b.iter(|| {
+            let read_slice = vm_memory.read_slice(0, SLICE_SIZE).unwrap();
+            black_box(read_slice);
+        })
+    });
+
+    group.finish();
+}
+
 criterion_group!(
     benches,
     bench_dag_scheduling,
@@ -499,6 +512,7 @@ criterion_group!(
     bench_dag_scheduler_comparison,
     bench_hardware_dispatch_comparison,
     bench_memoization_comparison,
-    bench_memory_comparison
+    bench_memory_comparison,
+    bench_memory_slice_comparison
 );
 criterion_main!(benches);

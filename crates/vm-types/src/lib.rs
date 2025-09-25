@@ -124,7 +124,7 @@ mod tests {
 }
 
 /// Types of computation that tasks can perform.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ComputationType {
     GeneralPurpose,     // General CPU workloads
     HighlyParallel,     // GPU-like parallel processing
@@ -142,7 +142,7 @@ pub struct TaskCharacteristics {
 }
 
 /// Types of hardware tiles available in the system.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum HardwareTileType {
     CPU,
     GPU,
