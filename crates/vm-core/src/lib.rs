@@ -15,7 +15,7 @@ use vm_memory::MemorySystemImpl;
 use vm_cpu::{VonNeumannCore, VonNeumannCoreImpl};
 use vm_scheduler::{DataflowRuntime, DataflowRuntimeImpl};
 use vm_types::{Dag, Task, Instruction, TaskCharacteristics, ComputationType, HardwareTile, HardwareTileType, IoInterface};
-use vm_hardware::{ComputeTile, CpuTile, GpuTile, CgraFpgaTile, PimTile};
+use vm_hardware::{ComputeTile, CpuTile, GpuTile, CgraFpgaTile, PimTile, GameEngineTile};
 use vm_information_life::{LifeFormManager, LifeFormStatistics};
 use std::future::Future;
 use std::pin::Pin;
@@ -180,6 +180,7 @@ impl Vm {
             Box::new(PimTile::new(3)),
             Box::new(vm_hardware::LLMTile::new(4)),
             Box::new(vm_hardware::CodeGenTile::new(5)),
+            Box::new(vm_hardware::GameEngineTile::new(6)),
         ]
     }
 
@@ -270,7 +271,20 @@ impl Vm {
             },
         };
 
-        Dag { tasks: vec![task0, task1, task2, task3, task4, task5] }
+        let task6 = Task {
+            id: 6,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 800,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::GameDevelopment,
+                data_size: 4096, // Game development requires significant memory
+                parallelism_factor: 4, // Multi-stage game development
+                memory_intensity: 0.6, // Moderate memory usage for game assets
+            },
+        };
+
+        Dag { tasks: vec![task0, task1, task2, task3, task4, task5, task6] }
     }
 }
 

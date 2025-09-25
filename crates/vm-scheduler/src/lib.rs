@@ -461,6 +461,14 @@ impl DataflowRuntimeImpl {
                     0.6
                 }
             }
+            HardwareTileType::GameEngine => {
+                // GameEngine handles game assets and graphics data well
+                if task_chars.memory_intensity > 0.4 {
+                    0.9
+                } else {
+                    0.7
+                }
+            }
         };
 
         // Data size consideration (bandwidth requirements)
@@ -516,6 +524,7 @@ impl DataflowRuntimeImpl {
             HardwareTileType::PIM => 0.8,  // PIM has memory-local communication
             HardwareTileType::LLM => 0.7,  // LLMs have good sequential communication
             HardwareTileType::CodeGen => 0.8, // CodeGen has structured communication
+            HardwareTileType::GameEngine => 0.9, // GameEngine has excellent structured communication
         };
 
         (communication_cost * (1.0 - tile_communication_efficiency)).min(1.0)

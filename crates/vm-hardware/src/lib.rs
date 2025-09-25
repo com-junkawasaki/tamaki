@@ -123,6 +123,189 @@ impl ComputeTile for CpuTile {
     }
 }
 
+// Merkle DAG: vm.VirtualHardware.GameEngine_Tile
+/// GameEngine Tile - Specialized hardware for game development and real-time graphics processing.
+pub struct GameEngineTile {
+    pub id: u32,
+    pub characteristics: HardwareCharacteristics,
+    pub current_load: f32,
+    pub graphics_pipeline: Vec<String>, // Graphics pipeline stages
+    pub game_objects: Vec<String>,      // Game objects and entities
+    pub physics_buffer: Vec<f64>,       // Physics simulation data
+}
+
+impl GameEngineTile {
+    /// Create a new GameEngine tile with the given ID.
+    pub fn new(id: u32) -> Self {
+        GameEngineTile {
+            id,
+            characteristics: HardwareCharacteristics {
+                tile_type: HardwareTileType::GameEngine,
+                compute_units: 128,      // Graphics and physics cores
+                memory_bandwidth: 800_000, // High bandwidth for graphics data
+                power_efficiency: 0.5,   // Game processing is power intensive
+                current_load: 0.0,
+            },
+            current_load: 0.0,
+            graphics_pipeline: vec![
+                "vertex_shader".to_string(),
+                "fragment_shader".to_string(),
+                "rasterization".to_string(),
+                "post_processing".to_string(),
+            ],
+            game_objects: Vec::new(),
+            physics_buffer: vec![0.0; 1000], // Physics simulation buffer
+        }
+    }
+
+    /// Calculate execution time for GameEngine tile based on game complexity.
+    fn calculate_execution_time(&self, task: &Task) -> u64 {
+        let base_time = task.estimated_execution_time;
+
+        // GameEngine excels at game-related and graphics tasks
+        let type_multiplier = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment => 0.1,   // Excellent for game development
+            ComputationType::GraphicsRendering => 0.08, // Excellent for graphics rendering
+            ComputationType::HighlyParallel => 0.15,    // Good for parallel game simulations
+            ComputationType::GeneralPurpose => 0.8,    // Can handle general tasks
+            ComputationType::MemoryBound => 0.6,       // Good memory bandwidth for game assets
+            ComputationType::Reconfigurable => 0.9,   // Limited reconfiguration capability
+            ComputationType::LLMInference => 1.2,     // Not optimal for LLM tasks
+            ComputationType::CodeGeneration => 0.4,   // Good for game code generation
+        };
+
+        // Graphics complexity factors
+        let graphics_factor = self.graphics_pipeline.len() as f64;
+        let game_object_factor = self.game_objects.len().max(1) as f64;
+        let physics_factor = self.physics_buffer.len() as f64 / 1000.0;
+
+        ((base_time as f64) * type_multiplier * graphics_factor * game_object_factor * physics_factor) as u64
+    }
+
+    /// Generate result data for GameEngine tile (simulated game output).
+    fn generate_result(&mut self, task: &Task) -> Vec<u8> {
+        // Simulate game rendering and physics
+        let frame_count = (task.characteristics.data_size / 1000).max(1);
+        let mut game_output = String::new();
+
+        game_output.push_str("=== Game Engine Output ===\n");
+        game_output.push_str(&format!("Rendered {} frames\n", frame_count));
+        game_output.push_str(&format!("Active game objects: {}\n", self.game_objects.len()));
+        game_output.push_str(&format!("Graphics pipeline stages: {}\n", self.graphics_pipeline.len()));
+        game_output.push_str("Physics simulation: ENABLED\n");
+        game_output.push_str("Collision detection: ENABLED\n");
+        game_output.push_str("Animation system: ENABLED\n");
+
+        // Simulate physics updates
+        for i in 0..frame_count.min(10) {
+            let physics_index = i % self.physics_buffer.len();
+            self.physics_buffer[physics_index] = (self.physics_buffer[physics_index] + 0.1) % 360.0;
+            game_output.push_str(&format!("Frame {}: Physics tick {}\n", i + 1, physics_index));
+        }
+
+        // Add game objects if this is game development
+        if matches!(task.characteristics.computation_type, ComputationType::GameDevelopment) {
+            let new_objects = vec![
+                "ping_pong_ball".to_string(),
+                "left_paddle".to_string(),
+                "right_paddle".to_string(),
+                "score_display".to_string(),
+            ];
+            for obj in new_objects {
+                if !self.game_objects.contains(&obj) {
+                    self.game_objects.push(obj);
+                }
+            }
+        }
+
+        game_output.push_str(&format!("\nGame Objects: {:?}\n", self.game_objects));
+        game_output.into_bytes()
+    }
+
+    /// Calculate load impact - Game processing creates significant load.
+    fn calculate_load_impact(&self, execution_time: u64, task: &Task) -> f32 {
+        let base_impact = execution_time as f32 / 100.0; // Game processing is intensive
+
+        // Game development tasks create more load due to asset processing
+        let game_factor = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment | ComputationType::GraphicsRendering => 1.8,
+            _ => 1.0,
+        };
+
+        (self.current_load + base_impact * game_factor).min(1.0)
+    }
+
+    /// Simulate game rendering pipeline.
+    fn process_graphics_pipeline(&mut self, task: &Task) {
+        let complexity = (task.characteristics.data_size / 500).min(50);
+
+        // Simulate rendering pipeline stages
+        for stage in &self.graphics_pipeline {
+            // Add some graphics processing simulation
+            let processing_cycles = complexity * 10;
+            let _ = processing_cycles; // Simulate processing
+
+            // Update physics for game objects
+            if stage == "fragment_shader" {
+                for i in 0..self.physics_buffer.len().min(100) {
+                    self.physics_buffer[i] += 0.01;
+                }
+            }
+        }
+    }
+}
+
+impl ComputeTile for GameEngineTile {
+    fn execute_task(&mut self, task: &Task) -> Result<Vec<u8>, String> {
+        if !self.is_available() {
+            return Err(format!("GameEngine Tile {} is not available (load: {:.2})", self.id, self.current_load));
+        }
+
+        let execution_time = self.calculate_execution_time(task);
+
+        // Process graphics pipeline
+        self.process_graphics_pipeline(task);
+
+        let result = self.generate_result(task);
+        let new_load = self.calculate_load_impact(execution_time, task);
+
+        self.update_load(new_load);
+
+        let task_type = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment => "game development",
+            ComputationType::GraphicsRendering => "graphics rendering",
+            _ => "game processing",
+        };
+
+        println!("🎮 GameEngine Tile {} executed {} task {} in {} cycles, objects: {}, pipeline: {}, new load: {:.2}",
+                self.id, task_type, task.id, execution_time, self.game_objects.len(),
+                self.graphics_pipeline.len(), new_load);
+
+        Ok(result)
+    }
+
+    fn get_characteristics(&self) -> &HardwareCharacteristics {
+        &self.characteristics
+    }
+
+    fn get_tile_type(&self) -> HardwareTileType {
+        HardwareTileType::GameEngine
+    }
+
+    fn is_available(&self) -> bool {
+        self.current_load < 0.9 // GameEngine can handle high loads but needs some headroom
+    }
+
+    fn get_current_load(&self) -> f32 {
+        self.current_load
+    }
+
+    fn update_load(&mut self, new_load: f32) {
+        self.current_load = new_load.max(0.0).min(1.0);
+        self.characteristics.current_load = self.current_load;
+    }
+}
+
 impl CgraFpgaTile {
     /// Create a new CGRA/FPGA tile with the given ID.
     pub fn new(id: u32) -> Self {
@@ -223,6 +406,189 @@ impl ComputeTile for CgraFpgaTile {
 
     fn is_available(&self) -> bool {
         self.current_load < 0.85 // CGRA/FPGA prefers lower utilization for stability
+    }
+
+    fn get_current_load(&self) -> f32 {
+        self.current_load
+    }
+
+    fn update_load(&mut self, new_load: f32) {
+        self.current_load = new_load.max(0.0).min(1.0);
+        self.characteristics.current_load = self.current_load;
+    }
+}
+
+// Merkle DAG: vm.VirtualHardware.GameEngine_Tile
+/// GameEngine Tile - Specialized hardware for game development and real-time graphics processing.
+pub struct GameEngineTile {
+    pub id: u32,
+    pub characteristics: HardwareCharacteristics,
+    pub current_load: f32,
+    pub graphics_pipeline: Vec<String>, // Graphics pipeline stages
+    pub game_objects: Vec<String>,      // Game objects and entities
+    pub physics_buffer: Vec<f64>,       // Physics simulation data
+}
+
+impl GameEngineTile {
+    /// Create a new GameEngine tile with the given ID.
+    pub fn new(id: u32) -> Self {
+        GameEngineTile {
+            id,
+            characteristics: HardwareCharacteristics {
+                tile_type: HardwareTileType::GameEngine,
+                compute_units: 128,      // Graphics and physics cores
+                memory_bandwidth: 800_000, // High bandwidth for graphics data
+                power_efficiency: 0.5,   // Game processing is power intensive
+                current_load: 0.0,
+            },
+            current_load: 0.0,
+            graphics_pipeline: vec![
+                "vertex_shader".to_string(),
+                "fragment_shader".to_string(),
+                "rasterization".to_string(),
+                "post_processing".to_string(),
+            ],
+            game_objects: Vec::new(),
+            physics_buffer: vec![0.0; 1000], // Physics simulation buffer
+        }
+    }
+
+    /// Calculate execution time for GameEngine tile based on game complexity.
+    fn calculate_execution_time(&self, task: &Task) -> u64 {
+        let base_time = task.estimated_execution_time;
+
+        // GameEngine excels at game-related and graphics tasks
+        let type_multiplier = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment => 0.1,   // Excellent for game development
+            ComputationType::GraphicsRendering => 0.08, // Excellent for graphics rendering
+            ComputationType::HighlyParallel => 0.15,    // Good for parallel game simulations
+            ComputationType::GeneralPurpose => 0.8,    // Can handle general tasks
+            ComputationType::MemoryBound => 0.6,       // Good memory bandwidth for game assets
+            ComputationType::Reconfigurable => 0.9,   // Limited reconfiguration capability
+            ComputationType::LLMInference => 1.2,     // Not optimal for LLM tasks
+            ComputationType::CodeGeneration => 0.4,   // Good for game code generation
+        };
+
+        // Graphics complexity factors
+        let graphics_factor = self.graphics_pipeline.len() as f64;
+        let game_object_factor = self.game_objects.len().max(1) as f64;
+        let physics_factor = self.physics_buffer.len() as f64 / 1000.0;
+
+        ((base_time as f64) * type_multiplier * graphics_factor * game_object_factor * physics_factor) as u64
+    }
+
+    /// Generate result data for GameEngine tile (simulated game output).
+    fn generate_result(&mut self, task: &Task) -> Vec<u8> {
+        // Simulate game rendering and physics
+        let frame_count = (task.characteristics.data_size / 1000).max(1);
+        let mut game_output = String::new();
+
+        game_output.push_str("=== Game Engine Output ===\n");
+        game_output.push_str(&format!("Rendered {} frames\n", frame_count));
+        game_output.push_str(&format!("Active game objects: {}\n", self.game_objects.len()));
+        game_output.push_str(&format!("Graphics pipeline stages: {}\n", self.graphics_pipeline.len()));
+        game_output.push_str("Physics simulation: ENABLED\n");
+        game_output.push_str("Collision detection: ENABLED\n");
+        game_output.push_str("Animation system: ENABLED\n");
+
+        // Simulate physics updates
+        for i in 0..frame_count.min(10) {
+            let physics_index = i % self.physics_buffer.len();
+            self.physics_buffer[physics_index] = (self.physics_buffer[physics_index] + 0.1) % 360.0;
+            game_output.push_str(&format!("Frame {}: Physics tick {}\n", i + 1, physics_index));
+        }
+
+        // Add game objects if this is game development
+        if matches!(task.characteristics.computation_type, ComputationType::GameDevelopment) {
+            let new_objects = vec![
+                "ping_pong_ball".to_string(),
+                "left_paddle".to_string(),
+                "right_paddle".to_string(),
+                "score_display".to_string(),
+            ];
+            for obj in new_objects {
+                if !self.game_objects.contains(&obj) {
+                    self.game_objects.push(obj);
+                }
+            }
+        }
+
+        game_output.push_str(&format!("\nGame Objects: {:?}\n", self.game_objects));
+        game_output.into_bytes()
+    }
+
+    /// Calculate load impact - Game processing creates significant load.
+    fn calculate_load_impact(&self, execution_time: u64, task: &Task) -> f32 {
+        let base_impact = execution_time as f32 / 100.0; // Game processing is intensive
+
+        // Game development tasks create more load due to asset processing
+        let game_factor = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment | ComputationType::GraphicsRendering => 1.8,
+            _ => 1.0,
+        };
+
+        (self.current_load + base_impact * game_factor).min(1.0)
+    }
+
+    /// Simulate game rendering pipeline.
+    fn process_graphics_pipeline(&mut self, task: &Task) {
+        let complexity = (task.characteristics.data_size / 500).min(50);
+
+        // Simulate rendering pipeline stages
+        for stage in &self.graphics_pipeline {
+            // Add some graphics processing simulation
+            let processing_cycles = complexity * 10;
+            let _ = processing_cycles; // Simulate processing
+
+            // Update physics for game objects
+            if stage == "fragment_shader" {
+                for i in 0..self.physics_buffer.len().min(100) {
+                    self.physics_buffer[i] += 0.01;
+                }
+            }
+        }
+    }
+}
+
+impl ComputeTile for GameEngineTile {
+    fn execute_task(&mut self, task: &Task) -> Result<Vec<u8>, String> {
+        if !self.is_available() {
+            return Err(format!("GameEngine Tile {} is not available (load: {:.2})", self.id, self.current_load));
+        }
+
+        let execution_time = self.calculate_execution_time(task);
+
+        // Process graphics pipeline
+        self.process_graphics_pipeline(task);
+
+        let result = self.generate_result(task);
+        let new_load = self.calculate_load_impact(execution_time, task);
+
+        self.update_load(new_load);
+
+        let task_type = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment => "game development",
+            ComputationType::GraphicsRendering => "graphics rendering",
+            _ => "game processing",
+        };
+
+        println!("🎮 GameEngine Tile {} executed {} task {} in {} cycles, objects: {}, pipeline: {}, new load: {:.2}",
+                self.id, task_type, task.id, execution_time, self.game_objects.len(),
+                self.graphics_pipeline.len(), new_load);
+
+        Ok(result)
+    }
+
+    fn get_characteristics(&self) -> &HardwareCharacteristics {
+        &self.characteristics
+    }
+
+    fn get_tile_type(&self) -> HardwareTileType {
+        HardwareTileType::GameEngine
+    }
+
+    fn is_available(&self) -> bool {
+        self.current_load < 0.9 // GameEngine can handle high loads but needs some headroom
     }
 
     fn get_current_load(&self) -> f32 {
@@ -376,6 +742,189 @@ impl ComputeTile for PimTile {
     }
 }
 
+// Merkle DAG: vm.VirtualHardware.GameEngine_Tile
+/// GameEngine Tile - Specialized hardware for game development and real-time graphics processing.
+pub struct GameEngineTile {
+    pub id: u32,
+    pub characteristics: HardwareCharacteristics,
+    pub current_load: f32,
+    pub graphics_pipeline: Vec<String>, // Graphics pipeline stages
+    pub game_objects: Vec<String>,      // Game objects and entities
+    pub physics_buffer: Vec<f64>,       // Physics simulation data
+}
+
+impl GameEngineTile {
+    /// Create a new GameEngine tile with the given ID.
+    pub fn new(id: u32) -> Self {
+        GameEngineTile {
+            id,
+            characteristics: HardwareCharacteristics {
+                tile_type: HardwareTileType::GameEngine,
+                compute_units: 128,      // Graphics and physics cores
+                memory_bandwidth: 800_000, // High bandwidth for graphics data
+                power_efficiency: 0.5,   // Game processing is power intensive
+                current_load: 0.0,
+            },
+            current_load: 0.0,
+            graphics_pipeline: vec![
+                "vertex_shader".to_string(),
+                "fragment_shader".to_string(),
+                "rasterization".to_string(),
+                "post_processing".to_string(),
+            ],
+            game_objects: Vec::new(),
+            physics_buffer: vec![0.0; 1000], // Physics simulation buffer
+        }
+    }
+
+    /// Calculate execution time for GameEngine tile based on game complexity.
+    fn calculate_execution_time(&self, task: &Task) -> u64 {
+        let base_time = task.estimated_execution_time;
+
+        // GameEngine excels at game-related and graphics tasks
+        let type_multiplier = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment => 0.1,   // Excellent for game development
+            ComputationType::GraphicsRendering => 0.08, // Excellent for graphics rendering
+            ComputationType::HighlyParallel => 0.15,    // Good for parallel game simulations
+            ComputationType::GeneralPurpose => 0.8,    // Can handle general tasks
+            ComputationType::MemoryBound => 0.6,       // Good memory bandwidth for game assets
+            ComputationType::Reconfigurable => 0.9,   // Limited reconfiguration capability
+            ComputationType::LLMInference => 1.2,     // Not optimal for LLM tasks
+            ComputationType::CodeGeneration => 0.4,   // Good for game code generation
+        };
+
+        // Graphics complexity factors
+        let graphics_factor = self.graphics_pipeline.len() as f64;
+        let game_object_factor = self.game_objects.len().max(1) as f64;
+        let physics_factor = self.physics_buffer.len() as f64 / 1000.0;
+
+        ((base_time as f64) * type_multiplier * graphics_factor * game_object_factor * physics_factor) as u64
+    }
+
+    /// Generate result data for GameEngine tile (simulated game output).
+    fn generate_result(&mut self, task: &Task) -> Vec<u8> {
+        // Simulate game rendering and physics
+        let frame_count = (task.characteristics.data_size / 1000).max(1);
+        let mut game_output = String::new();
+
+        game_output.push_str("=== Game Engine Output ===\n");
+        game_output.push_str(&format!("Rendered {} frames\n", frame_count));
+        game_output.push_str(&format!("Active game objects: {}\n", self.game_objects.len()));
+        game_output.push_str(&format!("Graphics pipeline stages: {}\n", self.graphics_pipeline.len()));
+        game_output.push_str("Physics simulation: ENABLED\n");
+        game_output.push_str("Collision detection: ENABLED\n");
+        game_output.push_str("Animation system: ENABLED\n");
+
+        // Simulate physics updates
+        for i in 0..frame_count.min(10) {
+            let physics_index = i % self.physics_buffer.len();
+            self.physics_buffer[physics_index] = (self.physics_buffer[physics_index] + 0.1) % 360.0;
+            game_output.push_str(&format!("Frame {}: Physics tick {}\n", i + 1, physics_index));
+        }
+
+        // Add game objects if this is game development
+        if matches!(task.characteristics.computation_type, ComputationType::GameDevelopment) {
+            let new_objects = vec![
+                "ping_pong_ball".to_string(),
+                "left_paddle".to_string(),
+                "right_paddle".to_string(),
+                "score_display".to_string(),
+            ];
+            for obj in new_objects {
+                if !self.game_objects.contains(&obj) {
+                    self.game_objects.push(obj);
+                }
+            }
+        }
+
+        game_output.push_str(&format!("\nGame Objects: {:?}\n", self.game_objects));
+        game_output.into_bytes()
+    }
+
+    /// Calculate load impact - Game processing creates significant load.
+    fn calculate_load_impact(&self, execution_time: u64, task: &Task) -> f32 {
+        let base_impact = execution_time as f32 / 100.0; // Game processing is intensive
+
+        // Game development tasks create more load due to asset processing
+        let game_factor = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment | ComputationType::GraphicsRendering => 1.8,
+            _ => 1.0,
+        };
+
+        (self.current_load + base_impact * game_factor).min(1.0)
+    }
+
+    /// Simulate game rendering pipeline.
+    fn process_graphics_pipeline(&mut self, task: &Task) {
+        let complexity = (task.characteristics.data_size / 500).min(50);
+
+        // Simulate rendering pipeline stages
+        for stage in &self.graphics_pipeline {
+            // Add some graphics processing simulation
+            let processing_cycles = complexity * 10;
+            let _ = processing_cycles; // Simulate processing
+
+            // Update physics for game objects
+            if stage == "fragment_shader" {
+                for i in 0..self.physics_buffer.len().min(100) {
+                    self.physics_buffer[i] += 0.01;
+                }
+            }
+        }
+    }
+}
+
+impl ComputeTile for GameEngineTile {
+    fn execute_task(&mut self, task: &Task) -> Result<Vec<u8>, String> {
+        if !self.is_available() {
+            return Err(format!("GameEngine Tile {} is not available (load: {:.2})", self.id, self.current_load));
+        }
+
+        let execution_time = self.calculate_execution_time(task);
+
+        // Process graphics pipeline
+        self.process_graphics_pipeline(task);
+
+        let result = self.generate_result(task);
+        let new_load = self.calculate_load_impact(execution_time, task);
+
+        self.update_load(new_load);
+
+        let task_type = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment => "game development",
+            ComputationType::GraphicsRendering => "graphics rendering",
+            _ => "game processing",
+        };
+
+        println!("🎮 GameEngine Tile {} executed {} task {} in {} cycles, objects: {}, pipeline: {}, new load: {:.2}",
+                self.id, task_type, task.id, execution_time, self.game_objects.len(),
+                self.graphics_pipeline.len(), new_load);
+
+        Ok(result)
+    }
+
+    fn get_characteristics(&self) -> &HardwareCharacteristics {
+        &self.characteristics
+    }
+
+    fn get_tile_type(&self) -> HardwareTileType {
+        HardwareTileType::GameEngine
+    }
+
+    fn is_available(&self) -> bool {
+        self.current_load < 0.9 // GameEngine can handle high loads but needs some headroom
+    }
+
+    fn get_current_load(&self) -> f32 {
+        self.current_load
+    }
+
+    fn update_load(&mut self, new_load: f32) {
+        self.current_load = new_load.max(0.0).min(1.0);
+        self.characteristics.current_load = self.current_load;
+    }
+}
+
 // Merkle DAG: vm.VirtualHardware.GPU_Tile
 /// GPU Tile - High-performance parallel computing tile optimized for massively parallel workloads.
 pub struct GpuTile {
@@ -488,6 +1037,189 @@ impl ComputeTile for GpuTile {
 
     fn is_available(&self) -> bool {
         self.current_load < 0.95 // GPU can handle higher loads but becomes unstable
+    }
+
+    fn get_current_load(&self) -> f32 {
+        self.current_load
+    }
+
+    fn update_load(&mut self, new_load: f32) {
+        self.current_load = new_load.max(0.0).min(1.0);
+        self.characteristics.current_load = self.current_load;
+    }
+}
+
+// Merkle DAG: vm.VirtualHardware.GameEngine_Tile
+/// GameEngine Tile - Specialized hardware for game development and real-time graphics processing.
+pub struct GameEngineTile {
+    pub id: u32,
+    pub characteristics: HardwareCharacteristics,
+    pub current_load: f32,
+    pub graphics_pipeline: Vec<String>, // Graphics pipeline stages
+    pub game_objects: Vec<String>,      // Game objects and entities
+    pub physics_buffer: Vec<f64>,       // Physics simulation data
+}
+
+impl GameEngineTile {
+    /// Create a new GameEngine tile with the given ID.
+    pub fn new(id: u32) -> Self {
+        GameEngineTile {
+            id,
+            characteristics: HardwareCharacteristics {
+                tile_type: HardwareTileType::GameEngine,
+                compute_units: 128,      // Graphics and physics cores
+                memory_bandwidth: 800_000, // High bandwidth for graphics data
+                power_efficiency: 0.5,   // Game processing is power intensive
+                current_load: 0.0,
+            },
+            current_load: 0.0,
+            graphics_pipeline: vec![
+                "vertex_shader".to_string(),
+                "fragment_shader".to_string(),
+                "rasterization".to_string(),
+                "post_processing".to_string(),
+            ],
+            game_objects: Vec::new(),
+            physics_buffer: vec![0.0; 1000], // Physics simulation buffer
+        }
+    }
+
+    /// Calculate execution time for GameEngine tile based on game complexity.
+    fn calculate_execution_time(&self, task: &Task) -> u64 {
+        let base_time = task.estimated_execution_time;
+
+        // GameEngine excels at game-related and graphics tasks
+        let type_multiplier = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment => 0.1,   // Excellent for game development
+            ComputationType::GraphicsRendering => 0.08, // Excellent for graphics rendering
+            ComputationType::HighlyParallel => 0.15,    // Good for parallel game simulations
+            ComputationType::GeneralPurpose => 0.8,    // Can handle general tasks
+            ComputationType::MemoryBound => 0.6,       // Good memory bandwidth for game assets
+            ComputationType::Reconfigurable => 0.9,   // Limited reconfiguration capability
+            ComputationType::LLMInference => 1.2,     // Not optimal for LLM tasks
+            ComputationType::CodeGeneration => 0.4,   // Good for game code generation
+        };
+
+        // Graphics complexity factors
+        let graphics_factor = self.graphics_pipeline.len() as f64;
+        let game_object_factor = self.game_objects.len().max(1) as f64;
+        let physics_factor = self.physics_buffer.len() as f64 / 1000.0;
+
+        ((base_time as f64) * type_multiplier * graphics_factor * game_object_factor * physics_factor) as u64
+    }
+
+    /// Generate result data for GameEngine tile (simulated game output).
+    fn generate_result(&mut self, task: &Task) -> Vec<u8> {
+        // Simulate game rendering and physics
+        let frame_count = (task.characteristics.data_size / 1000).max(1);
+        let mut game_output = String::new();
+
+        game_output.push_str("=== Game Engine Output ===\n");
+        game_output.push_str(&format!("Rendered {} frames\n", frame_count));
+        game_output.push_str(&format!("Active game objects: {}\n", self.game_objects.len()));
+        game_output.push_str(&format!("Graphics pipeline stages: {}\n", self.graphics_pipeline.len()));
+        game_output.push_str("Physics simulation: ENABLED\n");
+        game_output.push_str("Collision detection: ENABLED\n");
+        game_output.push_str("Animation system: ENABLED\n");
+
+        // Simulate physics updates
+        for i in 0..frame_count.min(10) {
+            let physics_index = i % self.physics_buffer.len();
+            self.physics_buffer[physics_index] = (self.physics_buffer[physics_index] + 0.1) % 360.0;
+            game_output.push_str(&format!("Frame {}: Physics tick {}\n", i + 1, physics_index));
+        }
+
+        // Add game objects if this is game development
+        if matches!(task.characteristics.computation_type, ComputationType::GameDevelopment) {
+            let new_objects = vec![
+                "ping_pong_ball".to_string(),
+                "left_paddle".to_string(),
+                "right_paddle".to_string(),
+                "score_display".to_string(),
+            ];
+            for obj in new_objects {
+                if !self.game_objects.contains(&obj) {
+                    self.game_objects.push(obj);
+                }
+            }
+        }
+
+        game_output.push_str(&format!("\nGame Objects: {:?}\n", self.game_objects));
+        game_output.into_bytes()
+    }
+
+    /// Calculate load impact - Game processing creates significant load.
+    fn calculate_load_impact(&self, execution_time: u64, task: &Task) -> f32 {
+        let base_impact = execution_time as f32 / 100.0; // Game processing is intensive
+
+        // Game development tasks create more load due to asset processing
+        let game_factor = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment | ComputationType::GraphicsRendering => 1.8,
+            _ => 1.0,
+        };
+
+        (self.current_load + base_impact * game_factor).min(1.0)
+    }
+
+    /// Simulate game rendering pipeline.
+    fn process_graphics_pipeline(&mut self, task: &Task) {
+        let complexity = (task.characteristics.data_size / 500).min(50);
+
+        // Simulate rendering pipeline stages
+        for stage in &self.graphics_pipeline {
+            // Add some graphics processing simulation
+            let processing_cycles = complexity * 10;
+            let _ = processing_cycles; // Simulate processing
+
+            // Update physics for game objects
+            if stage == "fragment_shader" {
+                for i in 0..self.physics_buffer.len().min(100) {
+                    self.physics_buffer[i] += 0.01;
+                }
+            }
+        }
+    }
+}
+
+impl ComputeTile for GameEngineTile {
+    fn execute_task(&mut self, task: &Task) -> Result<Vec<u8>, String> {
+        if !self.is_available() {
+            return Err(format!("GameEngine Tile {} is not available (load: {:.2})", self.id, self.current_load));
+        }
+
+        let execution_time = self.calculate_execution_time(task);
+
+        // Process graphics pipeline
+        self.process_graphics_pipeline(task);
+
+        let result = self.generate_result(task);
+        let new_load = self.calculate_load_impact(execution_time, task);
+
+        self.update_load(new_load);
+
+        let task_type = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment => "game development",
+            ComputationType::GraphicsRendering => "graphics rendering",
+            _ => "game processing",
+        };
+
+        println!("🎮 GameEngine Tile {} executed {} task {} in {} cycles, objects: {}, pipeline: {}, new load: {:.2}",
+                self.id, task_type, task.id, execution_time, self.game_objects.len(),
+                self.graphics_pipeline.len(), new_load);
+
+        Ok(result)
+    }
+
+    fn get_characteristics(&self) -> &HardwareCharacteristics {
+        &self.characteristics
+    }
+
+    fn get_tile_type(&self) -> HardwareTileType {
+        HardwareTileType::GameEngine
+    }
+
+    fn is_available(&self) -> bool {
+        self.current_load < 0.9 // GameEngine can handle high loads but needs some headroom
     }
 
     fn get_current_load(&self) -> f32 {
@@ -635,6 +1367,189 @@ impl ComputeTile for LLMTile {
 
     fn is_available(&self) -> bool {
         self.current_load < 0.9 // LLM tiles need headroom for complex models
+    }
+
+    fn get_current_load(&self) -> f32 {
+        self.current_load
+    }
+
+    fn update_load(&mut self, new_load: f32) {
+        self.current_load = new_load.max(0.0).min(1.0);
+        self.characteristics.current_load = self.current_load;
+    }
+}
+
+// Merkle DAG: vm.VirtualHardware.GameEngine_Tile
+/// GameEngine Tile - Specialized hardware for game development and real-time graphics processing.
+pub struct GameEngineTile {
+    pub id: u32,
+    pub characteristics: HardwareCharacteristics,
+    pub current_load: f32,
+    pub graphics_pipeline: Vec<String>, // Graphics pipeline stages
+    pub game_objects: Vec<String>,      // Game objects and entities
+    pub physics_buffer: Vec<f64>,       // Physics simulation data
+}
+
+impl GameEngineTile {
+    /// Create a new GameEngine tile with the given ID.
+    pub fn new(id: u32) -> Self {
+        GameEngineTile {
+            id,
+            characteristics: HardwareCharacteristics {
+                tile_type: HardwareTileType::GameEngine,
+                compute_units: 128,      // Graphics and physics cores
+                memory_bandwidth: 800_000, // High bandwidth for graphics data
+                power_efficiency: 0.5,   // Game processing is power intensive
+                current_load: 0.0,
+            },
+            current_load: 0.0,
+            graphics_pipeline: vec![
+                "vertex_shader".to_string(),
+                "fragment_shader".to_string(),
+                "rasterization".to_string(),
+                "post_processing".to_string(),
+            ],
+            game_objects: Vec::new(),
+            physics_buffer: vec![0.0; 1000], // Physics simulation buffer
+        }
+    }
+
+    /// Calculate execution time for GameEngine tile based on game complexity.
+    fn calculate_execution_time(&self, task: &Task) -> u64 {
+        let base_time = task.estimated_execution_time;
+
+        // GameEngine excels at game-related and graphics tasks
+        let type_multiplier = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment => 0.1,   // Excellent for game development
+            ComputationType::GraphicsRendering => 0.08, // Excellent for graphics rendering
+            ComputationType::HighlyParallel => 0.15,    // Good for parallel game simulations
+            ComputationType::GeneralPurpose => 0.8,    // Can handle general tasks
+            ComputationType::MemoryBound => 0.6,       // Good memory bandwidth for game assets
+            ComputationType::Reconfigurable => 0.9,   // Limited reconfiguration capability
+            ComputationType::LLMInference => 1.2,     // Not optimal for LLM tasks
+            ComputationType::CodeGeneration => 0.4,   // Good for game code generation
+        };
+
+        // Graphics complexity factors
+        let graphics_factor = self.graphics_pipeline.len() as f64;
+        let game_object_factor = self.game_objects.len().max(1) as f64;
+        let physics_factor = self.physics_buffer.len() as f64 / 1000.0;
+
+        ((base_time as f64) * type_multiplier * graphics_factor * game_object_factor * physics_factor) as u64
+    }
+
+    /// Generate result data for GameEngine tile (simulated game output).
+    fn generate_result(&mut self, task: &Task) -> Vec<u8> {
+        // Simulate game rendering and physics
+        let frame_count = (task.characteristics.data_size / 1000).max(1);
+        let mut game_output = String::new();
+
+        game_output.push_str("=== Game Engine Output ===\n");
+        game_output.push_str(&format!("Rendered {} frames\n", frame_count));
+        game_output.push_str(&format!("Active game objects: {}\n", self.game_objects.len()));
+        game_output.push_str(&format!("Graphics pipeline stages: {}\n", self.graphics_pipeline.len()));
+        game_output.push_str("Physics simulation: ENABLED\n");
+        game_output.push_str("Collision detection: ENABLED\n");
+        game_output.push_str("Animation system: ENABLED\n");
+
+        // Simulate physics updates
+        for i in 0..frame_count.min(10) {
+            let physics_index = i % self.physics_buffer.len();
+            self.physics_buffer[physics_index] = (self.physics_buffer[physics_index] + 0.1) % 360.0;
+            game_output.push_str(&format!("Frame {}: Physics tick {}\n", i + 1, physics_index));
+        }
+
+        // Add game objects if this is game development
+        if matches!(task.characteristics.computation_type, ComputationType::GameDevelopment) {
+            let new_objects = vec![
+                "ping_pong_ball".to_string(),
+                "left_paddle".to_string(),
+                "right_paddle".to_string(),
+                "score_display".to_string(),
+            ];
+            for obj in new_objects {
+                if !self.game_objects.contains(&obj) {
+                    self.game_objects.push(obj);
+                }
+            }
+        }
+
+        game_output.push_str(&format!("\nGame Objects: {:?}\n", self.game_objects));
+        game_output.into_bytes()
+    }
+
+    /// Calculate load impact - Game processing creates significant load.
+    fn calculate_load_impact(&self, execution_time: u64, task: &Task) -> f32 {
+        let base_impact = execution_time as f32 / 100.0; // Game processing is intensive
+
+        // Game development tasks create more load due to asset processing
+        let game_factor = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment | ComputationType::GraphicsRendering => 1.8,
+            _ => 1.0,
+        };
+
+        (self.current_load + base_impact * game_factor).min(1.0)
+    }
+
+    /// Simulate game rendering pipeline.
+    fn process_graphics_pipeline(&mut self, task: &Task) {
+        let complexity = (task.characteristics.data_size / 500).min(50);
+
+        // Simulate rendering pipeline stages
+        for stage in &self.graphics_pipeline {
+            // Add some graphics processing simulation
+            let processing_cycles = complexity * 10;
+            let _ = processing_cycles; // Simulate processing
+
+            // Update physics for game objects
+            if stage == "fragment_shader" {
+                for i in 0..self.physics_buffer.len().min(100) {
+                    self.physics_buffer[i] += 0.01;
+                }
+            }
+        }
+    }
+}
+
+impl ComputeTile for GameEngineTile {
+    fn execute_task(&mut self, task: &Task) -> Result<Vec<u8>, String> {
+        if !self.is_available() {
+            return Err(format!("GameEngine Tile {} is not available (load: {:.2})", self.id, self.current_load));
+        }
+
+        let execution_time = self.calculate_execution_time(task);
+
+        // Process graphics pipeline
+        self.process_graphics_pipeline(task);
+
+        let result = self.generate_result(task);
+        let new_load = self.calculate_load_impact(execution_time, task);
+
+        self.update_load(new_load);
+
+        let task_type = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment => "game development",
+            ComputationType::GraphicsRendering => "graphics rendering",
+            _ => "game processing",
+        };
+
+        println!("🎮 GameEngine Tile {} executed {} task {} in {} cycles, objects: {}, pipeline: {}, new load: {:.2}",
+                self.id, task_type, task.id, execution_time, self.game_objects.len(),
+                self.graphics_pipeline.len(), new_load);
+
+        Ok(result)
+    }
+
+    fn get_characteristics(&self) -> &HardwareCharacteristics {
+        &self.characteristics
+    }
+
+    fn get_tile_type(&self) -> HardwareTileType {
+        HardwareTileType::GameEngine
+    }
+
+    fn is_available(&self) -> bool {
+        self.current_load < 0.9 // GameEngine can handle high loads but needs some headroom
     }
 
     fn get_current_load(&self) -> f32 {
@@ -800,6 +1715,189 @@ impl ComputeTile for CodeGenTile {
 
     fn is_available(&self) -> bool {
         self.current_load < 0.85 // CodeGen tiles need headroom for compilation
+    }
+
+    fn get_current_load(&self) -> f32 {
+        self.current_load
+    }
+
+    fn update_load(&mut self, new_load: f32) {
+        self.current_load = new_load.max(0.0).min(1.0);
+        self.characteristics.current_load = self.current_load;
+    }
+}
+
+// Merkle DAG: vm.VirtualHardware.GameEngine_Tile
+/// GameEngine Tile - Specialized hardware for game development and real-time graphics processing.
+pub struct GameEngineTile {
+    pub id: u32,
+    pub characteristics: HardwareCharacteristics,
+    pub current_load: f32,
+    pub graphics_pipeline: Vec<String>, // Graphics pipeline stages
+    pub game_objects: Vec<String>,      // Game objects and entities
+    pub physics_buffer: Vec<f64>,       // Physics simulation data
+}
+
+impl GameEngineTile {
+    /// Create a new GameEngine tile with the given ID.
+    pub fn new(id: u32) -> Self {
+        GameEngineTile {
+            id,
+            characteristics: HardwareCharacteristics {
+                tile_type: HardwareTileType::GameEngine,
+                compute_units: 128,      // Graphics and physics cores
+                memory_bandwidth: 800_000, // High bandwidth for graphics data
+                power_efficiency: 0.5,   // Game processing is power intensive
+                current_load: 0.0,
+            },
+            current_load: 0.0,
+            graphics_pipeline: vec![
+                "vertex_shader".to_string(),
+                "fragment_shader".to_string(),
+                "rasterization".to_string(),
+                "post_processing".to_string(),
+            ],
+            game_objects: Vec::new(),
+            physics_buffer: vec![0.0; 1000], // Physics simulation buffer
+        }
+    }
+
+    /// Calculate execution time for GameEngine tile based on game complexity.
+    fn calculate_execution_time(&self, task: &Task) -> u64 {
+        let base_time = task.estimated_execution_time;
+
+        // GameEngine excels at game-related and graphics tasks
+        let type_multiplier = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment => 0.1,   // Excellent for game development
+            ComputationType::GraphicsRendering => 0.08, // Excellent for graphics rendering
+            ComputationType::HighlyParallel => 0.15,    // Good for parallel game simulations
+            ComputationType::GeneralPurpose => 0.8,    // Can handle general tasks
+            ComputationType::MemoryBound => 0.6,       // Good memory bandwidth for game assets
+            ComputationType::Reconfigurable => 0.9,   // Limited reconfiguration capability
+            ComputationType::LLMInference => 1.2,     // Not optimal for LLM tasks
+            ComputationType::CodeGeneration => 0.4,   // Good for game code generation
+        };
+
+        // Graphics complexity factors
+        let graphics_factor = self.graphics_pipeline.len() as f64;
+        let game_object_factor = self.game_objects.len().max(1) as f64;
+        let physics_factor = self.physics_buffer.len() as f64 / 1000.0;
+
+        ((base_time as f64) * type_multiplier * graphics_factor * game_object_factor * physics_factor) as u64
+    }
+
+    /// Generate result data for GameEngine tile (simulated game output).
+    fn generate_result(&mut self, task: &Task) -> Vec<u8> {
+        // Simulate game rendering and physics
+        let frame_count = (task.characteristics.data_size / 1000).max(1);
+        let mut game_output = String::new();
+
+        game_output.push_str("=== Game Engine Output ===\n");
+        game_output.push_str(&format!("Rendered {} frames\n", frame_count));
+        game_output.push_str(&format!("Active game objects: {}\n", self.game_objects.len()));
+        game_output.push_str(&format!("Graphics pipeline stages: {}\n", self.graphics_pipeline.len()));
+        game_output.push_str("Physics simulation: ENABLED\n");
+        game_output.push_str("Collision detection: ENABLED\n");
+        game_output.push_str("Animation system: ENABLED\n");
+
+        // Simulate physics updates
+        for i in 0..frame_count.min(10) {
+            let physics_index = i % self.physics_buffer.len();
+            self.physics_buffer[physics_index] = (self.physics_buffer[physics_index] + 0.1) % 360.0;
+            game_output.push_str(&format!("Frame {}: Physics tick {}\n", i + 1, physics_index));
+        }
+
+        // Add game objects if this is game development
+        if matches!(task.characteristics.computation_type, ComputationType::GameDevelopment) {
+            let new_objects = vec![
+                "ping_pong_ball".to_string(),
+                "left_paddle".to_string(),
+                "right_paddle".to_string(),
+                "score_display".to_string(),
+            ];
+            for obj in new_objects {
+                if !self.game_objects.contains(&obj) {
+                    self.game_objects.push(obj);
+                }
+            }
+        }
+
+        game_output.push_str(&format!("\nGame Objects: {:?}\n", self.game_objects));
+        game_output.into_bytes()
+    }
+
+    /// Calculate load impact - Game processing creates significant load.
+    fn calculate_load_impact(&self, execution_time: u64, task: &Task) -> f32 {
+        let base_impact = execution_time as f32 / 100.0; // Game processing is intensive
+
+        // Game development tasks create more load due to asset processing
+        let game_factor = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment | ComputationType::GraphicsRendering => 1.8,
+            _ => 1.0,
+        };
+
+        (self.current_load + base_impact * game_factor).min(1.0)
+    }
+
+    /// Simulate game rendering pipeline.
+    fn process_graphics_pipeline(&mut self, task: &Task) {
+        let complexity = (task.characteristics.data_size / 500).min(50);
+
+        // Simulate rendering pipeline stages
+        for stage in &self.graphics_pipeline {
+            // Add some graphics processing simulation
+            let processing_cycles = complexity * 10;
+            let _ = processing_cycles; // Simulate processing
+
+            // Update physics for game objects
+            if stage == "fragment_shader" {
+                for i in 0..self.physics_buffer.len().min(100) {
+                    self.physics_buffer[i] += 0.01;
+                }
+            }
+        }
+    }
+}
+
+impl ComputeTile for GameEngineTile {
+    fn execute_task(&mut self, task: &Task) -> Result<Vec<u8>, String> {
+        if !self.is_available() {
+            return Err(format!("GameEngine Tile {} is not available (load: {:.2})", self.id, self.current_load));
+        }
+
+        let execution_time = self.calculate_execution_time(task);
+
+        // Process graphics pipeline
+        self.process_graphics_pipeline(task);
+
+        let result = self.generate_result(task);
+        let new_load = self.calculate_load_impact(execution_time, task);
+
+        self.update_load(new_load);
+
+        let task_type = match task.characteristics.computation_type {
+            ComputationType::GameDevelopment => "game development",
+            ComputationType::GraphicsRendering => "graphics rendering",
+            _ => "game processing",
+        };
+
+        println!("🎮 GameEngine Tile {} executed {} task {} in {} cycles, objects: {}, pipeline: {}, new load: {:.2}",
+                self.id, task_type, task.id, execution_time, self.game_objects.len(),
+                self.graphics_pipeline.len(), new_load);
+
+        Ok(result)
+    }
+
+    fn get_characteristics(&self) -> &HardwareCharacteristics {
+        &self.characteristics
+    }
+
+    fn get_tile_type(&self) -> HardwareTileType {
+        HardwareTileType::GameEngine
+    }
+
+    fn is_available(&self) -> bool {
+        self.current_load < 0.9 // GameEngine can handle high loads but needs some headroom
     }
 
     fn get_current_load(&self) -> f32 {

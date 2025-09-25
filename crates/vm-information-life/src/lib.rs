@@ -506,4 +506,152 @@ mod tests {
         manager.simulation_step();
         assert!(manager.population.life_forms.len() <= 50);
     }
+
+    #[test]
+    fn test_llm_task_generation() {
+        let life_form = InformationLifeForm::new((0.0, 0.0));
+
+        // Set goals to trigger LLM inference
+        let mut llm_life_form = life_form;
+        llm_life_form.goals = vec!["evolve".to_string()];
+
+        let task = llm_life_form.generate_task();
+        assert_eq!(task.characteristics.computation_type, ComputationType::LLMInference);
+    }
+
+    #[test]
+    fn test_codegen_task_generation() {
+        let life_form = InformationLifeForm::new((0.0, 0.0));
+
+        // Set goals to trigger code generation
+        let mut codegen_life_form = life_form;
+        codegen_life_form.goals = vec!["optimize".to_string()];
+
+        let task = codegen_life_form.generate_task();
+        assert_eq!(task.characteristics.computation_type, ComputationType::CodeGeneration);
+    }
+
+    #[test]
+    fn test_self_repair_mechanism() {
+        let mut life_form = InformationLifeForm::new((0.0, 0.0));
+        life_form.integrity = 0.5; // Damage the life form
+        life_form.energy = 100.0; // Give enough energy for repair
+
+        let initial_integrity = life_form.integrity;
+        let repair_cost = life_form.repair(0.3);
+
+        assert!(repair_cost > 0.0);
+        assert!(life_form.integrity > initial_integrity);
+        assert!(life_form.energy < 100.0); // Energy was consumed
+    }
+
+    #[test]
+    fn test_merkle_hash_uniqueness() {
+        let life_form1 = InformationLifeForm::new((0.0, 0.0));
+        let life_form2 = InformationLifeForm::new((1.0, 1.0));
+
+        // Different positions should result in different genomes and thus different hashes
+        assert_ne!(life_form1.id, life_form2.id);
+        assert_ne!(life_form1.genome, life_form2.genome);
+    }
+
+    #[test]
+    fn test_life_form_adaptation() {
+        let mut life_form = InformationLifeForm::new((0.0, 0.0));
+
+        // Simulate successful experiences
+        for i in 0..8 {
+            life_form.memorize("test_event", "success", -1.0, Some("learned_behavior".to_string()));
+        }
+
+        let initial_goals = life_form.goals.len();
+        life_form.adapt();
+
+        // Should add "innovate" goal due to high success rate
+        assert!(life_form.goals.contains(&"innovate".to_string()));
+        assert!(life_form.goals.len() > initial_goals);
+    }
+
+    #[test]
+    fn test_communication_mechanism() {
+        let mut life_form1 = InformationLifeForm::new((0.0, 0.0));
+        let mut life_form2 = InformationLifeForm::new((1.0, 1.0));
+
+        life_form1.energy = 100.0;
+        life_form2.energy = 100.0;
+
+        let initial_links1 = life_form1.communication_links.len();
+        let initial_links2 = life_form2.communication_links.len();
+
+        life_form1.communicate(&mut life_form2, "successful adaptation".to_string());
+
+        // Should establish communication links
+        assert_eq!(life_form1.communication_links.len(), initial_links1 + 1);
+        assert_eq!(life_form2.communication_links.len(), initial_links2 + 1);
+        assert!(life_form1.communication_links.contains(&life_form2.id));
+        assert!(life_form2.communication_links.contains(&life_form1.id));
+    }
+
+    #[test]
+    fn test_energy_metabolism_long_term() {
+        let mut manager = LifeFormManager::new(50);
+        manager.initialize_population(10);
+
+        let mut total_energy_history = Vec::new();
+        let mut population_history = Vec::new();
+        let mut avg_integrity_history = Vec::new();
+
+        // Run multiple metabolism cycles
+        for cycle in 0..20 {
+            let stats = manager.get_statistics();
+            total_energy_history.push(stats.total_energy);
+            population_history.push(stats.total_life_forms);
+            avg_integrity_history.push(stats.average_integrity);
+
+            manager.simulation_step();
+        }
+
+        // Verify energy circulation patterns
+        let final_stats = manager.get_statistics();
+
+        // Population should remain stable (some variation due to evolution)
+        assert!(final_stats.total_life_forms > 5 && final_stats.total_life_forms <= 50);
+
+        // Energy should circulate (not monotonically decrease or increase)
+        let energy_variance = total_energy_history.iter()
+            .map(|&e| (e - total_energy_history[0]).abs())
+            .max_by(|a, b| a.partial_cmp(b).unwrap()).unwrap();
+        assert!(energy_variance > 10.0); // Should show significant energy circulation
+
+        // Integrity should show natural degradation pattern
+        assert!(final_stats.average_integrity < avg_integrity_history[0]); // Should degrade over time
+    }
+
+    #[test]
+    fn test_self_sustaining_metabolism() {
+        let mut life_form = InformationLifeForm::new((0.0, 0.0));
+        life_form.energy = 200.0; // High initial energy
+        life_form.integrity = 1.0;
+
+        let mut energy_history = Vec::new();
+        let mut integrity_history = Vec::new();
+
+        // Run metabolism without external intervention
+        for _ in 0..50 {
+            energy_history.push(life_form.energy);
+            integrity_history.push(life_form.integrity);
+
+            life_form.metabolism();
+            life_form.adapt();
+        }
+
+        // Energy should show metabolic activity (consumption and potential recovery)
+        let energy_min = energy_history.iter().cloned().fold(f64::INFINITY, f64::min);
+        let energy_max = energy_history.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+        assert!(energy_max - energy_min > 20.0); // Should show metabolic fluctuation
+
+        // Integrity should show natural wear (may be repaired if energy is sufficient)
+        // The exact value depends on spontaneous repair events, but should show some degradation
+        assert!(life_form.integrity <= 1.0); // Should not exceed maximum integrity
+    }
 }

@@ -140,6 +140,8 @@ pub enum ComputationType {
     MemoryBound,        // PIM memory-intensive operations
     LLMInference,       // Large Language Model inference and generation
     CodeGeneration,     // AI-powered code generation and analysis
+    GameDevelopment,    // Game design and implementation
+    GraphicsRendering,  // Real-time graphics and animation
 }
 
 /// Characteristics of a computational task for hardware selection.
@@ -160,6 +162,7 @@ pub enum HardwareTileType {
     PIM,
     LLM,                // Large Language Model specialized hardware
     CodeGen,            // Code generation and analysis hardware
+    GameEngine,         // Game development and graphics processing
 }
 
 /// Characteristics and capabilities of a hardware tile.
