@@ -67,4 +67,33 @@ local dag = {
     // IO flow
     dag.edge('VM.IO_Interface', 'HostSystem', 'io_request/response'),
   ],
+
+  // --- Development Process ---
+  development_process: {
+    name: 'Development and Release Process',
+    description: 'A DAG representing the steps for developing and releasing the VM.',
+    nodes: [
+      dag.node('Development', 'Code implementation and changes.', [
+        dag.node('CommitChanges', 'Commit changes to version control.'),
+      ]),
+      dag.node('PreRelease', 'Steps to ensure code quality before a release.', [
+        dag.node('RunChecks', 'Run static analysis and linting.'),
+        dag.node('RunTests', 'Execute unit and integration tests.'),
+      ]),
+      dag.node('Release', 'The release process itself.', [
+        dag.node('BumpVersion', 'Increment the project version number.'),
+        dag.node('BuildRelease', 'Compile release artifacts.'),
+        dag.node('TagRelease', 'Create a git tag for the new version.'),
+        dag.node('Publish', 'Publish the release (e.g., to crates.io).'),
+      ]),
+    ],
+    edges: [
+      dag.edge('Development.CommitChanges', 'PreRelease.RunChecks', 'code_ready'),
+      dag.edge('PreRelease.RunChecks', 'PreRelease.RunTests', 'checks_pass'),
+      dag.edge('PreRelease.RunTests', 'Release.BumpVersion', 'tests_pass'),
+      dag.edge('Release.BumpVersion', 'Release.BuildRelease', 'version_updated'),
+      dag.edge('Release.BuildRelease', 'Release.TagRelease', 'build_succeeds'),
+      dag.edge('Release.TagRelease', 'Release.Publish', 'tag_created'),
+    ],
+  },
 }

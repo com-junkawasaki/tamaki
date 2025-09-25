@@ -50,29 +50,59 @@ impl Vm {
     /// This runs a comprehensive test that exercises all VM components:
     /// sequential execution, DAG scheduling, memoization, and hardware dispatch.
     pub fn run(&mut self) {
-        println!("🖥️  Digital Computing System VM Starting...");
+        let test_dag = self.create_test_dag();
+        self.run_with_dag(test_dag, false).unwrap();
+    }
+
+    /// Executes the VM with a custom DAG.
+    ///
+    /// # Arguments
+    /// * `dag` - The task graph to execute
+    /// * `verbose` - Whether to enable verbose output
+    ///
+    /// # Returns
+    /// Result indicating success or failure
+    pub fn run_with_dag(&mut self, dag: Dag, verbose: bool) -> Result<(), String> {
+        if verbose {
+            println!("🖥️  Digital Computing System VM Starting...");
+        }
 
         // Execute sequential program
-        println!("\n=== CPU Core Execution ===");
+        if verbose {
+            println!("\n=== CPU Core Execution ===");
+        }
         self.cpu.run(&mut self.memory);
 
         // Create and schedule DAG
-        println!("\n=== DAG Scheduling ===");
-        let test_dag = self.create_test_dag();
-        match self.scheduler.schedule_dag(&test_dag) {
-            Ok(tasks) => println!("Scheduled {} tasks for execution", tasks.len()),
-            Err(e) => println!("Scheduling failed: {}", e),
+        if verbose {
+            println!("\n=== DAG Scheduling ===");
+        }
+        match self.scheduler.schedule_dag(&dag) {
+            Ok(tasks) => {
+                if verbose {
+                    println!("Scheduled {} tasks for execution", tasks.len());
+                }
+            }
+            Err(e) => return Err(format!("Scheduling failed: {}", e)),
         }
 
         // Critical path scheduling
-        println!("\n=== Critical Path Scheduling ===");
-        match self.scheduler.schedule_with_critical_path(&test_dag) {
-            Ok(tasks) => println!("Critical path scheduling completed"),
-            Err(e) => println!("Critical path scheduling failed: {}", e),
+        if verbose {
+            println!("\n=== Critical Path Scheduling ===");
+        }
+        match self.scheduler.schedule_with_critical_path(&dag) {
+            Ok(tasks) => {
+                if verbose {
+                    println!("Critical path scheduling completed");
+                }
+            }
+            Err(e) => return Err(format!("Critical path scheduling failed: {}", e)),
         }
 
         // Hardware dispatch demonstration
-        println!("\n=== Hardware Dispatch ===");
+        if verbose {
+            println!("\n=== Hardware Dispatch ===");
+        }
         let tiles: Vec<HardwareTile> = self.hardware_tiles.iter()
             .enumerate()
             .map(|(i, tile)| HardwareTile {
@@ -82,13 +112,18 @@ impl Vm {
             })
             .collect();
 
-        for task in &test_dag.tasks {
+        for task in &dag.tasks {
             if let Some(selected_tile) = self.scheduler.dispatch_to_hardware(task, &tiles) {
-                println!("Task {} → {} tile", task.id, tile_type_name(selected_tile.characteristics.tile_type));
+                if verbose {
+                    println!("Task {} → {} tile", task.id, tile_type_name(selected_tile.characteristics.tile_type));
+                }
             }
         }
 
-        println!("\n✅ VM execution completed");
+        if verbose {
+            println!("\n✅ VM execution completed");
+        }
+        Ok(())
     }
 
     /// Initializes the default set of hardware compute tiles.
