@@ -6,7 +6,7 @@ This repository contains the complete implementation and documentation for the T
 
 **Title**: Tamaki: An Autopoietic Computing System - EDVAC and Von Neumann Architecture-Based Digital Computing System: A Modern Approach with Data Flow and Small-World Networks
 
-**Authors**: Jun Kawasaki
+**Authors**: Jun Kawasaki (root@junkawasaki.com)
 
 **Abstract**: This paper presents a modern digital computing system architecture that builds upon the foundational principles of EDVAC (Electronic Discrete Variable Automatic Computer) and Von Neumann architecture, while incorporating contemporary concepts such as data flow execution, heterogeneous computing tiles, and small-world network topologies. The proposed system maintains the sequential execution model of Von Neumann machines as its core, but enhances it with data flow DAG (Directed Acyclic Graph) runtime for task-level parallelism and memoization.
 
@@ -105,8 +105,8 @@ This work builds upon pioneering contributions to computer architecture:
 ## 📞 Contact
 
 **Jun Kawasaki**
-- Email: jun784@junkawasaki.com
-- GitHub: https://github.com/jun784
+- Email: root@junkawasaki.com
+- GitHub: https://github.com/com-junkawasaki/tamaki
 
 ## 📋 License
 
