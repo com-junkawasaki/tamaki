@@ -43,7 +43,7 @@ Email: jun784@junkawasaki.com
 
 ## License
 
-This work is licensed under a Creative Commons Attribution 4.0 International License.
+This work is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for the full license text.
 
 ## Version History
 
