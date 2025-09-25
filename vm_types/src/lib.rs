@@ -34,6 +34,8 @@ pub struct Task {
     /// Estimated execution time in arbitrary time units.
     /// This is used for critical path analysis and scheduling.
     pub estimated_execution_time: u64,
+    /// Characteristics of this task for hardware selection.
+    pub characteristics: TaskCharacteristics,
 }
 
 /// Represents a full Directed Acyclic Graph of tasks.
@@ -66,4 +68,49 @@ pub struct CachedResult {
     pub task_hash: TaskHash,
     pub result_data: Vec<u8>,
     pub timestamp: u64,
+}
+
+/// Types of computation that tasks can perform.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ComputationType {
+    GeneralPurpose,     // General CPU workloads
+    HighlyParallel,     // GPU-like parallel processing
+    Reconfigurable,     // FPGA/CGRA adaptable logic
+    MemoryBound,        // PIM memory-intensive operations
+}
+
+/// Characteristics of a computational task for hardware selection.
+#[derive(Debug, Clone)]
+pub struct TaskCharacteristics {
+    pub computation_type: ComputationType,
+    pub data_size: usize,           // Size of data to process in bytes
+    pub parallelism_factor: u32,    // Degree of parallelism (1 = sequential, >1 = parallel)
+    pub memory_intensity: f32,      // 0.0 = compute-bound, 1.0 = memory-bound
+}
+
+/// Types of hardware tiles available in the system.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HardwareTileType {
+    CPU,
+    GPU,
+    CGRA_FPGA,
+    PIM,
+}
+
+/// Characteristics and capabilities of a hardware tile.
+#[derive(Debug, Clone)]
+pub struct HardwareCharacteristics {
+    pub tile_type: HardwareTileType,
+    pub compute_units: u32,         // Number of compute units
+    pub memory_bandwidth: u64,      // Memory bandwidth in bytes/sec
+    pub power_efficiency: f32,      // Power efficiency rating
+    pub current_load: f32,          // Current load (0.0 = idle, 1.0 = fully loaded)
+}
+
+/// Represents a hardware tile with its characteristics and state.
+#[derive(Debug, Clone)]
+pub struct HardwareTile {
+    pub id: u32,
+    pub characteristics: HardwareCharacteristics,
+    pub is_available: bool,
 }

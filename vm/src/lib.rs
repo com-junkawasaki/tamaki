@@ -5,20 +5,28 @@
 use memory_system::{MemorySystem, MemorySystemImpl};
 use von_neumann_core::{VonNeumannCore, VonNeumannCoreImpl};
 use dataflow_runtime::{DataflowRuntime, DataflowRuntimeImpl};
-use vm_types::{Dag, Task, Instruction, TaskId};
+use vm_types::{Dag, Task, Instruction, TaskId, TaskCharacteristics, ComputationType, HardwareTile, HardwareCharacteristics, HardwareTileType};
+use virtual_hardware::ComputeTile;
+use cpu_tile::CpuTile;
+use gpu_tile::GpuTile;
+use cgra_fpga_tile::CgraFpgaTile;
+use pim_tile::PimTile;
 
 pub struct Vm {
     memory: MemorySystemImpl,
     core: VonNeumannCoreImpl,
     dataflow_runtime: DataflowRuntimeImpl,
+    compute_tiles: Vec<Box<dyn ComputeTile>>,
 }
 
 impl Vm {
     pub fn new() -> Self {
+        let compute_tiles = Self::create_compute_tiles();
         Vm {
             memory: MemorySystemImpl::new(1024), // 1KB memory
             core: VonNeumannCoreImpl::new(),
             dataflow_runtime: DataflowRuntimeImpl::new(),
+            compute_tiles,
         }
     }
 
@@ -73,6 +81,33 @@ impl Vm {
             }
         }
 
+        println!("\n=== Hardware Dispatch Test ===");
+        // Convert compute tiles to HardwareTile format for dispatch testing
+        let hardware_tiles: Vec<HardwareTile> = self.compute_tiles.iter().enumerate().map(|(i, tile)| {
+            HardwareTile {
+                id: i as u32,
+                characteristics: tile.get_characteristics().clone(),
+                is_available: tile.is_available(),
+            }
+        }).collect();
+
+        // Test hardware dispatch for each task
+        for task in &test_dag.tasks {
+            if let Some(selected_tile) = self.dataflow_runtime.dispatch_to_hardware(task, &hardware_tiles) {
+                println!("Task {} dispatched to {} tile (ID: {})",
+                        task.id,
+                        match selected_tile.characteristics.tile_type {
+                            HardwareTileType::CPU => "CPU",
+                            HardwareTileType::GPU => "GPU",
+                            HardwareTileType::CGRA_FPGA => "CGRA/FPGA",
+                            HardwareTileType::PIM => "PIM",
+                        },
+                        selected_tile.id);
+            } else {
+                println!("Task {} could not be dispatched - no suitable hardware available", task.id);
+            }
+        }
+
         println!("\nVM finished.");
     }
 
@@ -110,6 +145,12 @@ impl Vm {
             operation: vec![Instruction::Load { dest_reg: 0, addr: 0 }],
             dependencies: vec![],
             estimated_execution_time: 2, // Quick load operation
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::MemoryBound,
+                data_size: 64, // Small data load
+                parallelism_factor: 1, // Sequential
+                memory_intensity: 0.9, // Memory intensive
+            },
         };
 
         let task1 = Task {
@@ -117,6 +158,12 @@ impl Vm {
             operation: vec![Instruction::Add { dest_reg: 1, src1_reg: 0, src2_reg: 0 }],
             dependencies: vec![0],
             estimated_execution_time: 1, // Fast arithmetic
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::GeneralPurpose,
+                data_size: 8, // Register operation
+                parallelism_factor: 1, // Sequential
+                memory_intensity: 0.1, // Compute intensive
+            },
         };
 
         let task2 = Task {
@@ -124,6 +171,12 @@ impl Vm {
             operation: vec![Instruction::Sub { dest_reg: 2, src1_reg: 0, src2_reg: 0 }],
             dependencies: vec![0],
             estimated_execution_time: 3, // Slightly slower arithmetic (critical path)
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::HighlyParallel,
+                data_size: 1024, // Larger data for parallel processing
+                parallelism_factor: 8, // Parallel computation
+                memory_intensity: 0.3, // Balanced
+            },
         };
 
         let task3 = Task {
@@ -131,10 +184,29 @@ impl Vm {
             operation: vec![Instruction::Store { src_reg: 1, addr: 1 }],
             dependencies: vec![1, 2],
             estimated_execution_time: 2, // Store operation
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::MemoryBound,
+                data_size: 64, // Small data store
+                parallelism_factor: 1, // Sequential
+                memory_intensity: 0.8, // Memory intensive
+            },
         };
 
         Dag {
             tasks: vec![task0, task1, task2, task3],
         }
+    }
+
+    fn create_compute_tiles() -> Vec<Box<dyn ComputeTile>> {
+        vec![
+            // CPU Tile - General purpose
+            Box::new(CpuTile::new(0)),
+            // GPU Tile - High parallelism
+            Box::new(GpuTile::new(1)),
+            // CGRA/FPGA Tile - Reconfigurable
+            Box::new(CgraFpgaTile::new(2)),
+            // PIM Tile - Memory intensive
+            Box::new(PimTile::new(3)),
+        ]
     }
 }

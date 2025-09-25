@@ -1,5 +1,5 @@
 use std::collections::{HashMap, VecDeque};
-use vm_types::{Dag, TaskId, CachedResult, Task};
+use vm_types::{Dag, TaskId, CachedResult, Task, HardwareTile, HardwareTileType, TaskCharacteristics, HardwareCharacteristics, ComputationType};
 use memoization_engine::{MemoizationEngine, MemoizationEngineImpl};
 
 // Merkle DAG: vm.ExecutionEngine.DataflowRuntime
@@ -8,6 +8,7 @@ pub trait DataflowRuntime {
     fn schedule_dag(&self, dag: &Dag) -> Result<Vec<TaskId>, String>;
     fn schedule_with_critical_path(&self, dag: &Dag) -> Result<Vec<TaskId>, String>;
     fn cache_task_result(&mut self, task: &Task, result_data: Vec<u8>);
+    fn dispatch_to_hardware(&self, task: &Task, available_tiles: &[HardwareTile]) -> Option<HardwareTile>;
 }
 
 pub struct DataflowRuntimeImpl {
@@ -146,6 +147,35 @@ impl DataflowRuntime for DataflowRuntimeImpl {
         Ok(tasks_to_execute)
     }
 
+    fn dispatch_to_hardware(&self, task: &Task, available_tiles: &[HardwareTile]) -> Option<HardwareTile> {
+        if available_tiles.is_empty() {
+            return None;
+        }
+
+        // Find the best matching tile based on task characteristics
+        let mut best_tile: Option<&HardwareTile> = None;
+        let mut best_score = 0.0;
+
+        for tile in available_tiles {
+            if !tile.is_available {
+                continue;
+            }
+
+            let score = self.calculate_hardware_match_score(&task.characteristics, &tile.characteristics);
+
+            // Prefer tiles with lower load
+            let load_penalty = tile.characteristics.current_load;
+            let adjusted_score = score * (1.0 - load_penalty);
+
+            if adjusted_score > best_score {
+                best_score = adjusted_score;
+                best_tile = Some(tile);
+            }
+        }
+
+        best_tile.cloned()
+    }
+
     fn cache_task_result(&mut self, task: &Task, result_data: Vec<u8>) {
         let task_hash = self.memoization_engine.compute_task_hash(task);
         let cached_result = CachedResult {
@@ -229,6 +259,102 @@ impl DataflowRuntimeImpl {
         }
 
         Ok((lst, lft))
+    }
+
+    /// Calculate how well a hardware tile matches a task's requirements.
+    /// Returns a score between 0.0 (poor match) and 1.0 (perfect match).
+    fn calculate_hardware_match_score(&self, task_chars: &TaskCharacteristics, hw_chars: &HardwareCharacteristics) -> f32 {
+        let mut score = 0.0;
+
+        // Computation type compatibility (major factor)
+        let type_compatibility = match (&task_chars.computation_type, &hw_chars.tile_type) {
+            (ComputationType::GeneralPurpose, HardwareTileType::CPU) => 1.0,
+            (ComputationType::HighlyParallel, HardwareTileType::GPU) => 1.0,
+            (ComputationType::Reconfigurable, HardwareTileType::CGRA_FPGA) => 1.0,
+            (ComputationType::MemoryBound, HardwareTileType::PIM) => 1.0,
+            // Partial compatibility
+            (ComputationType::GeneralPurpose, _) => 0.6, // CPU can run most things
+            (ComputationType::HighlyParallel, HardwareTileType::CPU) => 0.3, // CPU can simulate parallelism
+            (_, HardwareTileType::CPU) => 0.5, // CPU is general purpose
+            _ => 0.2, // Poor match
+        };
+
+        // Parallelism factor compatibility
+        let parallelism_compatibility = if task_chars.parallelism_factor == 1 {
+            // Sequential task - any tile can handle it
+            1.0
+        } else {
+            // Parallel task - prefer tiles with more compute units
+            let parallelism_ratio = task_chars.parallelism_factor as f32 / hw_chars.compute_units as f32;
+            if parallelism_ratio <= 1.0 {
+                parallelism_ratio // Underutilized but can handle
+            } else {
+                1.0 / parallelism_ratio // Overloaded but still possible
+            }
+        };
+
+        // Memory intensity compatibility
+        let memory_compatibility = match hw_chars.tile_type {
+            HardwareTileType::PIM => {
+                // PIM excels at memory-intensive tasks
+                if task_chars.memory_intensity > 0.7 {
+                    1.0
+                } else {
+                    0.8
+                }
+            }
+            HardwareTileType::GPU => {
+                // GPU handles memory-bound tasks well
+                if task_chars.memory_intensity > 0.5 {
+                    0.9
+                } else {
+                    0.7
+                }
+            }
+            HardwareTileType::CPU => {
+                // CPU handles compute-bound tasks well
+                if task_chars.memory_intensity < 0.3 {
+                    0.9
+                } else {
+                    0.6
+                }
+            }
+            HardwareTileType::CGRA_FPGA => {
+                // CGRA/FPGA is balanced
+                0.8
+            }
+        };
+
+        // Data size consideration (bandwidth requirements)
+        let data_size_mb = task_chars.data_size as f32 / (1024.0 * 1024.0);
+        let bandwidth_requirement = data_size_mb * task_chars.memory_intensity;
+        let bandwidth_compatibility = if bandwidth_requirement > 0.0 {
+            let available_bandwidth_mb = hw_chars.memory_bandwidth as f32 / (1024.0 * 1024.0);
+            if available_bandwidth_mb >= bandwidth_requirement {
+                1.0
+            } else {
+                available_bandwidth_mb / bandwidth_requirement
+            }
+        } else {
+            1.0
+        };
+
+        // Power efficiency consideration (prefer efficient tiles for long-running tasks)
+        let task_duration_estimate = task_chars.data_size as f32 / 1000000.0; // Rough estimate
+        let power_compatibility = if task_duration_estimate > 1.0 {
+            hw_chars.power_efficiency
+        } else {
+            1.0 // Short tasks don't care about power efficiency
+        };
+
+        // Weighted combination of all factors
+        score = type_compatibility * 0.4 +
+                parallelism_compatibility * 0.25 +
+                memory_compatibility * 0.2 +
+                bandwidth_compatibility * 0.1 +
+                power_compatibility * 0.05;
+
+        score.min(1.0).max(0.0) // Clamp to [0, 1]
     }
 
     /// Find tasks that are on the critical path (slack = 0)
