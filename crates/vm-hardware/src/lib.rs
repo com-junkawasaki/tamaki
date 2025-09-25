@@ -58,6 +58,7 @@ impl CpuTile {
             ComputationType::MemoryBound => 1.2,        // Decent memory performance
             ComputationType::LLMInference => 1.8,       // CPU can handle but not optimal for LLM
             ComputationType::CodeGeneration => 1.6,     // CPU can handle code analysis
+            ComputationType::GameDevelopment | ComputationType::GraphicsRendering => 2.0,     // CPU can handle game processing
         };
 
         // Factor in parallelism and data size
@@ -335,6 +336,7 @@ impl CgraFpgaTile {
             ComputationType::MemoryBound => (1.5, true),      // Can be optimized for memory patterns
             ComputationType::LLMInference => (1.0, true),     // Can be optimized for token processing
             ComputationType::CodeGeneration => (0.5, true),   // Excellent for code transformation
+            ComputationType::GameDevelopment | ComputationType::GraphicsRendering => (0.8, true),   // Can be optimized for game processing
         };
 
         // Add reconfiguration overhead if needed
@@ -420,37 +422,6 @@ impl ComputeTile for CgraFpgaTile {
 
 // Merkle DAG: vm.VirtualHardware.GameEngine_Tile
 /// GameEngine Tile - Specialized hardware for game development and real-time graphics processing.
-pub struct GameEngineTile {
-    pub id: u32,
-    pub characteristics: HardwareCharacteristics,
-    pub current_load: f32,
-    pub graphics_pipeline: Vec<String>, // Graphics pipeline stages
-    pub game_objects: Vec<String>,      // Game objects and entities
-    pub physics_buffer: Vec<f64>,       // Physics simulation data
-}
-
-impl GameEngineTile {
-    /// Create a new GameEngine tile with the given ID.
-    pub fn new(id: u32) -> Self {
-        GameEngineTile {
-            id,
-            characteristics: HardwareCharacteristics {
-                tile_type: HardwareTileType::GameEngine,
-                compute_units: 128,      // Graphics and physics cores
-                memory_bandwidth: 800_000, // High bandwidth for graphics data
-                power_efficiency: 0.5,   // Game processing is power intensive
-                current_load: 0.0,
-            },
-            current_load: 0.0,
-            graphics_pipeline: vec![
-                "vertex_shader".to_string(),
-                "fragment_shader".to_string(),
-                "rasterization".to_string(),
-                "post_processing".to_string(),
-            ],
-            game_objects: Vec::new(),
-            physics_buffer: vec![0.0; 1000], // Physics simulation buffer
-        }
     }
 
     /// Calculate execution time for GameEngine tile based on game complexity.
@@ -639,6 +610,7 @@ impl PimTile {
             ComputationType::MemoryBound => 0.05,      // Near-zero latency for memory operations
             ComputationType::LLMInference => 0.3,       // Good for token embeddings
             ComputationType::CodeGeneration => 1.2,     // Can handle code analysis
+            ComputationType::GameDevelopment | ComputationType::GraphicsRendering => 1.5,      // Decent memory performance for game assets
         };
 
         // Memory intensity greatly affects PIM performance
@@ -744,37 +716,6 @@ impl ComputeTile for PimTile {
 
 // Merkle DAG: vm.VirtualHardware.GameEngine_Tile
 /// GameEngine Tile - Specialized hardware for game development and real-time graphics processing.
-pub struct GameEngineTile {
-    pub id: u32,
-    pub characteristics: HardwareCharacteristics,
-    pub current_load: f32,
-    pub graphics_pipeline: Vec<String>, // Graphics pipeline stages
-    pub game_objects: Vec<String>,      // Game objects and entities
-    pub physics_buffer: Vec<f64>,       // Physics simulation data
-}
-
-impl GameEngineTile {
-    /// Create a new GameEngine tile with the given ID.
-    pub fn new(id: u32) -> Self {
-        GameEngineTile {
-            id,
-            characteristics: HardwareCharacteristics {
-                tile_type: HardwareTileType::GameEngine,
-                compute_units: 128,      // Graphics and physics cores
-                memory_bandwidth: 800_000, // High bandwidth for graphics data
-                power_efficiency: 0.5,   // Game processing is power intensive
-                current_load: 0.0,
-            },
-            current_load: 0.0,
-            graphics_pipeline: vec![
-                "vertex_shader".to_string(),
-                "fragment_shader".to_string(),
-                "rasterization".to_string(),
-                "post_processing".to_string(),
-            ],
-            game_objects: Vec::new(),
-            physics_buffer: vec![0.0; 1000], // Physics simulation buffer
-        }
     }
 
     /// Calculate execution time for GameEngine tile based on game complexity.
@@ -970,6 +911,7 @@ impl GpuTile {
             ComputationType::MemoryBound => 0.8,        // Good memory bandwidth helps
             ComputationType::LLMInference => 0.4,       // Good for parallel token processing
             ComputationType::CodeGeneration => 1.3,     // Can handle parallel analysis
+            ComputationType::GameDevelopment | ComputationType::GraphicsRendering => 0.6,      // Good for parallel game simulations
         };
 
         // Factor in parallelism (GPU benefits greatly from high parallelism)
@@ -1051,37 +993,6 @@ impl ComputeTile for GpuTile {
 
 // Merkle DAG: vm.VirtualHardware.GameEngine_Tile
 /// GameEngine Tile - Specialized hardware for game development and real-time graphics processing.
-pub struct GameEngineTile {
-    pub id: u32,
-    pub characteristics: HardwareCharacteristics,
-    pub current_load: f32,
-    pub graphics_pipeline: Vec<String>, // Graphics pipeline stages
-    pub game_objects: Vec<String>,      // Game objects and entities
-    pub physics_buffer: Vec<f64>,       // Physics simulation data
-}
-
-impl GameEngineTile {
-    /// Create a new GameEngine tile with the given ID.
-    pub fn new(id: u32) -> Self {
-        GameEngineTile {
-            id,
-            characteristics: HardwareCharacteristics {
-                tile_type: HardwareTileType::GameEngine,
-                compute_units: 128,      // Graphics and physics cores
-                memory_bandwidth: 800_000, // High bandwidth for graphics data
-                power_efficiency: 0.5,   // Game processing is power intensive
-                current_load: 0.0,
-            },
-            current_load: 0.0,
-            graphics_pipeline: vec![
-                "vertex_shader".to_string(),
-                "fragment_shader".to_string(),
-                "rasterization".to_string(),
-                "post_processing".to_string(),
-            ],
-            game_objects: Vec::new(),
-            physics_buffer: vec![0.0; 1000], // Physics simulation buffer
-        }
     }
 
     /// Calculate execution time for GameEngine tile based on game complexity.
@@ -1272,6 +1183,7 @@ impl LLMTile {
             ComputationType::HighlyParallel => 2.0,   // Not optimal for parallel tasks
             ComputationType::Reconfigurable => 1.8,   // Limited reconfiguration
             ComputationType::MemoryBound => 1.2,      // Decent memory performance
+            ComputationType::GameDevelopment | ComputationType::GraphicsRendering => 1.5,      // Can handle game-related tasks
         };
 
         // Token processing is expensive
@@ -1381,37 +1293,6 @@ impl ComputeTile for LLMTile {
 
 // Merkle DAG: vm.VirtualHardware.GameEngine_Tile
 /// GameEngine Tile - Specialized hardware for game development and real-time graphics processing.
-pub struct GameEngineTile {
-    pub id: u32,
-    pub characteristics: HardwareCharacteristics,
-    pub current_load: f32,
-    pub graphics_pipeline: Vec<String>, // Graphics pipeline stages
-    pub game_objects: Vec<String>,      // Game objects and entities
-    pub physics_buffer: Vec<f64>,       // Physics simulation data
-}
-
-impl GameEngineTile {
-    /// Create a new GameEngine tile with the given ID.
-    pub fn new(id: u32) -> Self {
-        GameEngineTile {
-            id,
-            characteristics: HardwareCharacteristics {
-                tile_type: HardwareTileType::GameEngine,
-                compute_units: 128,      // Graphics and physics cores
-                memory_bandwidth: 800_000, // High bandwidth for graphics data
-                power_efficiency: 0.5,   // Game processing is power intensive
-                current_load: 0.0,
-            },
-            current_load: 0.0,
-            graphics_pipeline: vec![
-                "vertex_shader".to_string(),
-                "fragment_shader".to_string(),
-                "rasterization".to_string(),
-                "post_processing".to_string(),
-            ],
-            game_objects: Vec::new(),
-            physics_buffer: vec![0.0; 1000], // Physics simulation buffer
-        }
     }
 
     /// Calculate execution time for GameEngine tile based on game complexity.
@@ -1602,6 +1483,7 @@ impl CodeGenTile {
             ComputationType::Reconfigurable => 0.8,   // Good for code transformation
             ComputationType::HighlyParallel => 1.8,   // Not optimal for parallel tasks
             ComputationType::MemoryBound => 1.5,      // Decent memory performance
+            ComputationType::GameDevelopment | ComputationType::GraphicsRendering => 0.9,      // Good for game code analysis
         };
 
         // Code complexity factors
@@ -1729,37 +1611,6 @@ impl ComputeTile for CodeGenTile {
 
 // Merkle DAG: vm.VirtualHardware.GameEngine_Tile
 /// GameEngine Tile - Specialized hardware for game development and real-time graphics processing.
-pub struct GameEngineTile {
-    pub id: u32,
-    pub characteristics: HardwareCharacteristics,
-    pub current_load: f32,
-    pub graphics_pipeline: Vec<String>, // Graphics pipeline stages
-    pub game_objects: Vec<String>,      // Game objects and entities
-    pub physics_buffer: Vec<f64>,       // Physics simulation data
-}
-
-impl GameEngineTile {
-    /// Create a new GameEngine tile with the given ID.
-    pub fn new(id: u32) -> Self {
-        GameEngineTile {
-            id,
-            characteristics: HardwareCharacteristics {
-                tile_type: HardwareTileType::GameEngine,
-                compute_units: 128,      // Graphics and physics cores
-                memory_bandwidth: 800_000, // High bandwidth for graphics data
-                power_efficiency: 0.5,   // Game processing is power intensive
-                current_load: 0.0,
-            },
-            current_load: 0.0,
-            graphics_pipeline: vec![
-                "vertex_shader".to_string(),
-                "fragment_shader".to_string(),
-                "rasterization".to_string(),
-                "post_processing".to_string(),
-            ],
-            game_objects: Vec::new(),
-            physics_buffer: vec![0.0; 1000], // Physics simulation buffer
-        }
     }
 
     /// Calculate execution time for GameEngine tile based on game complexity.

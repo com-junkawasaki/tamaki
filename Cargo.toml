@@ -29,3 +29,10 @@ criterion = { version = "0.5", features = ["html_reports"] }
 twox-hash = "1.6"
 rayon = "1.8"
 tokio = { version = "1.0", features = ["full"] }
+candle-core = "0.9"
+candle-nn = "0.9"
+candle-transformers = "0.9"
+tokenizers = "0.22"
+hf-hub = "0.4"
+reqwest = { version = "0.12", features = ["blocking"] }
+half = "2.6"
