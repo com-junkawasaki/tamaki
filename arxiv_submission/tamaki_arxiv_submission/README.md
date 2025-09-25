@@ -18,20 +18,16 @@ The architecture features a ring-tree (円相) topology with small-world shortcu
 
 ## 📁 Repository Contents
 
-- `digital_computing_system_paper.md` - Complete academic paper in Markdown format
-- `paper.tex` - LaTeX source for PDF generation
-- `paper.pdf` - Formatted PDF version of the paper
+- `paper.tex` - Main academic paper (TeX/LaTeX source)
+- `digital_computing_system_paper.md` - Complete paper in Markdown format
 - `references.bib` - Bibliography and references
-- `source_code/` - Complete Rust implementation with all components
-  - `crates/` - Multi-crate VM implementation
-  - `Cargo.toml` - Rust package configuration
-  - `README.md` - Source code documentation
-  - `dag.jsonnet` - System topology configuration
-  - `sample_dag.json` - Example DAG configuration
 
-## 🚀 Key Features and Results
+## 🚀 Source Code Implementation
 
-### Validated Performance Improvements
+The complete Rust implementation is available at:
+**https://github.com/com-junkawasaki/tamaki**
+
+### Key Features and Results
 - **DAG Scheduling**: 5.7x faster than simple topological sort
 - **Memory Efficiency**: 35x better sequential access performance
 - **Memoization**: 78-85% cache hit rates with 17.2μs lookup times
@@ -47,13 +43,6 @@ The architecture features a ring-tree (円相) topology with small-world shortcu
 - **Heterogeneous Tiles**: CPU, GPU, CGRA/FPGA, and PIM with automatic workload matching
 - **Hardware Dispatch**: Intelligent task-to-tile assignment based on NUMA-awareness
 
-### Research Contributions
-1. Hybrid architecture combining Von Neumann sequential execution with data flow parallelism
-2. Ring-tree topology with small-world shortcuts for optimized communication
-3. Heterogeneous computing tiles with proximity computing capabilities
-4. Content-addressable memoization for redundant computation elimination
-5. Critical path-aware scheduling with NUMA optimization
-
 ## 🔬 Implementation Details
 
 The system is implemented as a complete Rust VM with:
@@ -67,9 +56,9 @@ The system is implemented as a complete Rust VM with:
 
 ### Quick Start
 ```bash
-# Clone the repository
-git clone <repository-url>
-cd tamaki-digital-computing-system
+# Clone the implementation repository
+git clone https://github.com/com-junkawasaki/tamaki
+cd tamaki
 
 # Build the VM
 cargo build --release --package vm-cli
@@ -110,8 +99,8 @@ This work builds upon pioneering contributions to computer architecture:
 
 ## 📋 License
 
-Licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.
+Licensed under the Apache License 2.0. See [LICENSE](https://github.com/com-junkawasaki/tamaki/blob/main/LICENSE) for details.
 
 ---
 
-*This repository contains the complete implementation, documentation, and validation results for the Tamaki computing system architecture described in the accompanying academic paper.*
+*This repository contains the academic paper and documentation for the Tamaki computing system architecture. The complete source code implementation is available at: https://github.com/com-junkawasaki/tamaki*
