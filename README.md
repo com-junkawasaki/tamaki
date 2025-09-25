@@ -1,4 +1,4 @@
-# Tamaki: A Modern Digital Computing System VM
+# Tamaki: A Modern Autopoietic Digital Computing System VM
 
 [![Rust](https://img.shields.io/badge/rust-1.70%2B-orange)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
