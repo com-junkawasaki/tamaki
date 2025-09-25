@@ -38,8 +38,9 @@ digital computing systems, Von Neumann architecture, data flow computing, small-
 
 ## Contact Information
 
-Junkawa Sasaki
+Jun Kawasaki
 Email: jun784@junkawasaki.com
+root@junkawasaki.com
 
 ## License
 
