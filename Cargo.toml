@@ -1,19 +1,15 @@
 [workspace]
 resolver = "2" # Use the edition 2021 resolver
 members = [
-    # Shared types
-    "vm_types",
-
     # Multi-crate architecture
+    "crates/vm-types",
     "crates/vm-core",
     "crates/vm-memory",
     "crates/vm-cpu",
     "crates/vm-scheduler",
     "crates/vm-hardware",
     "crates/vm-cli",
-
-    # Benchmarks
-    "benchmarks",
+    "crates/vm-benchmarks",
 ]
 
 [profile.release]

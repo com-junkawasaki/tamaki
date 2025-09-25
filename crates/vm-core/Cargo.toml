@@ -10,7 +10,7 @@ name = "vm_core"
 path = "src/lib.rs"
 
 [dependencies]
-vm_types = { path = "../../vm_types" }
+vm_types = { path = "../vm-types" }
 vm_memory = { path = "../vm-memory" }
 vm_cpu = { path = "../vm-cpu" }
 vm_scheduler = { path = "../vm-scheduler" }
