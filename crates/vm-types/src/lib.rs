@@ -11,6 +11,42 @@ use serde::{Deserialize, Serialize};
 use std::convert::TryInto;
 use std::collections::HashMap;
 
+/// Represents a single instruction for the VonNeumannCore.
+/// For simplicity, we'll define a simple RISC-like instruction set.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Instruction {
+    /// Load value from memory address into register.
+    Load { dest_reg: u8, addr: u64 },
+    /// Store value from register to memory address.
+    Store { src_reg: u8, addr: u64 },
+    /// Add two source registers into a destination register.
+    Add { dest_reg: u8, src1_reg: u8, src2_reg: u8 },
+    /// Subtract second source register from first into a destination register.
+    Sub { dest_reg: u8, src1_reg: u8, src2_reg: u8 },
+    /// Jump to a new instruction pointer if register is zero.
+    Jz { reg: u8, new_ip: u64 },
+    /// Halt execution.
+    Halt,
+}
+
+/// Types of computation that tasks can perform.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum ComputationType {
+    GeneralPurpose,     // General CPU workloads
+    HighlyParallel,     // GPU-like parallel processing
+    Reconfigurable,     // FPGA/CGRA adaptable logic
+    MemoryBound,        // PIM memory-intensive operations
+}
+
+/// Characteristics of a computational task for hardware selection.
+#[derive(Debug, Clone)]
+pub struct TaskCharacteristics {
+    pub computation_type: ComputationType,
+    pub data_size: usize,           // Size of data to process in bytes
+    pub parallelism_factor: u32,    // Degree of parallelism (1 = sequential, >1 = parallel)
+    pub memory_intensity: f32,      // 0.0 = compute-bound, 1.0 = memory-bound
+}
+
 // --- Foundational Identifiers ---
 
 /// A unique, content-addressable identifier for any actor in the VM.
@@ -89,6 +125,52 @@ pub struct EncryptedData {
 
 
 // --- Core Architectural Concepts ---
+
+/// A unique identifier for a task in the dataflow graph.
+pub type TaskId = u64;
+
+/// Represents a single task in a Directed Acyclic Graph (DAG).
+#[derive(Debug, Clone)]
+pub struct Task {
+    pub id: TaskId,
+    /// The actual operation to be performed. This could be a sequence of instructions
+    /// or a more abstract operation.
+    pub operation: Vec<Instruction>,
+    /// A list of `TaskId`s that must be completed before this task can start.
+    pub dependencies: Vec<TaskId>,
+    /// Estimated execution time in arbitrary time units.
+    /// This is used for critical path analysis and scheduling.
+    pub estimated_execution_time: u64,
+    /// Characteristics of this task for hardware selection.
+    pub characteristics: TaskCharacteristics,
+    /// The Well-becoming score of the task, used for prioritizing tasks with higher scores.
+    pub well_becoming_score: Option<WellBecomingScore>,
+    /// The amount of gen required to execute this task.
+    pub required_gen: Gen,
+}
+
+/// Represents a full Directed Acyclic Graph of tasks.
+#[derive(Debug, Clone)]
+pub struct Dag {
+    pub tasks: Vec<Task>,
+}
+
+impl Dag {
+    /// Get all task IDs in the DAG
+    pub fn get_all_task_ids(&self) -> Vec<TaskId> {
+        self.tasks.iter().map(|task| task.id).collect()
+    }
+
+    /// Get a task by its ID
+    pub fn get_task(&self, task_id: TaskId) -> Option<&Task> {
+        self.tasks.iter().find(|task| task.id == task_id)
+    }
+
+    /// Get a mutable reference to a task by its ID
+    pub fn get_task_mut(&mut self, task_id: TaskId) -> Option<&mut Task> {
+        self.tasks.iter_mut().find(|task| task.id == task_id)
+    }
+}
 
 /// Represents the amount of generative potential a process possesses or consumes.
 ///
@@ -583,5 +665,101 @@ impl GnnCore {
 impl Default for GnnCore {
     fn default() -> Self {
         Self::new(64, 128, 64, 3, 0.1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_task_creation() {
+        let task = Task {
+            id: 42,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![1, 2, 3],
+            estimated_execution_time: 100,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::GeneralPurpose,
+                data_size: 1024,
+                parallelism_factor: 1,
+                memory_intensity: 0.5,
+            },
+            well_becoming_score: Some(WellBecomingScore(0.8)),
+            required_gen: Gen(100),
+        };
+
+        assert_eq!(task.id, 42);
+        assert_eq!(task.operation.len(), 1);
+        assert_eq!(task.dependencies, vec![1, 2, 3]);
+        assert_eq!(task.estimated_execution_time, 100);
+        assert_eq!(task.characteristics.computation_type, ComputationType::GeneralPurpose);
+        assert_eq!(task.well_becoming_score, Some(WellBecomingScore(0.8)));
+        assert_eq!(task.required_gen, Gen(100));
+    }
+
+    #[test]
+    fn test_dag_creation() {
+        let task = Task {
+            id: 1,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 50,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::GeneralPurpose,
+                data_size: 512,
+                parallelism_factor: 1,
+                memory_intensity: 0.3,
+            },
+            well_becoming_score: Some(WellBecomingScore(0.6)),
+            required_gen: Gen(50),
+        };
+
+        let dag = Dag { tasks: vec![task] };
+        assert_eq!(dag.tasks.len(), 1);
+        assert_eq!(dag.tasks[0].id, 1);
+    }
+
+    #[test]
+    fn test_dag_methods() {
+        let mut dag = Dag { tasks: vec![] };
+
+        let task1 = Task {
+            id: 1,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![],
+            estimated_execution_time: 50,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::GeneralPurpose,
+                data_size: 512,
+                parallelism_factor: 1,
+                memory_intensity: 0.3,
+            },
+            well_becoming_score: Some(WellBecomingScore(0.6)),
+            required_gen: Gen(50),
+        };
+
+        let task2 = Task {
+            id: 2,
+            operation: vec![Instruction::Halt],
+            dependencies: vec![1],
+            estimated_execution_time: 30,
+            characteristics: TaskCharacteristics {
+                computation_type: ComputationType::GeneralPurpose,
+                data_size: 256,
+                parallelism_factor: 1,
+                memory_intensity: 0.2,
+            },
+            well_becoming_score: Some(WellBecomingScore(0.7)),
+            required_gen: Gen(30),
+        };
+
+        dag.tasks.push(task1);
+        dag.tasks.push(task2);
+
+        assert_eq!(dag.get_all_task_ids(), vec![1, 2]);
+        assert!(dag.get_task(1).is_some());
+        assert!(dag.get_task(3).is_none());
+        assert!(dag.get_task_mut(1).is_some());
     }
 }

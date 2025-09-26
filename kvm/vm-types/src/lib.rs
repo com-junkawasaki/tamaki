@@ -22,6 +22,40 @@ pub enum Instruction {
 /// A unique identifier for a task in the dataflow graph.
 pub type TaskId = u64;
 
+/// Represents the amount of generative potential a process possesses or consumes.
+///
+/// `Gen` is the fundamental unit of energy and generative potential, the lifeblood of the cosmos.
+/// It is governed by the Meta-DNA's Law of Conservation. It is a discrete quantity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
+pub struct Gen(pub u128);
+
+/// A composite score representing a process's contribution to the "Well-becoming" of the whole.
+///
+/// This score is calculated by the `ImmuneActor` (The Harmonizer) based on various metrics
+/// and is central to the evolutionary pressures within the VM. It represents a dynamic process,
+/// not a static state.
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize, Deserialize, Default)]
+pub struct WellBecomingScore(pub f64);
+
+/// Defines the lifecycle stages of any `gen-process` within the VM.
+///
+/// This represents a cyclical, not linear, path: a process contributes and then
+/// gracefully transforms (Apomorphosis) to return its `gen` to the cosmic whole,
+/// allowing for new becoming.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LifecycleStatus {
+    /// Process is being created, allocating initial gen.
+    Generation,
+    /// Process is initializing, not yet contributing.
+    Maturation,
+    /// Process is actively performing its role.
+    Contribution,
+    /// Process is gracefully decomposing and releasing gen.
+    Apomorphosis,
+    /// The final state before resources are recycled.
+    Decomposition,
+}
+
 /// Represents a single task in a Directed Acyclic Graph (DAG).
 #[derive(Debug, Clone)]
 pub struct Task {
@@ -36,6 +70,10 @@ pub struct Task {
     pub estimated_execution_time: u64,
     /// Characteristics of this task for hardware selection.
     pub characteristics: TaskCharacteristics,
+    /// The Well-becoming score of the task, used for prioritizing tasks with higher scores.
+    pub well_becoming_score: Option<WellBecomingScore>,
+    /// The amount of gen required to execute this task.
+    pub required_gen: Gen,
 }
 
 /// Represents a full Directed Acyclic Graph of tasks.
@@ -118,6 +156,8 @@ mod tests {
                 parallelism_factor: 1,
                 memory_intensity: 0.5,
             },
+            well_becoming_score: Some(WellBecomingScore(0.8)),
+            required_gen: Gen(100),
         };
 
         assert_eq!(task.id, 42);
@@ -125,6 +165,8 @@ mod tests {
         assert_eq!(task.dependencies, vec![1, 2, 3]);
         assert_eq!(task.estimated_execution_time, 100);
         assert_eq!(task.characteristics.computation_type, ComputationType::GeneralPurpose);
+        assert_eq!(task.well_becoming_score, Some(WellBecomingScore(0.8)));
+        assert_eq!(task.required_gen, Gen(100));
     }
 
     #[test]
@@ -140,6 +182,8 @@ mod tests {
                 parallelism_factor: 1,
                 memory_intensity: 0.3,
             },
+            well_becoming_score: Some(WellBecomingScore(0.6)),
+            required_gen: Gen(50),
         };
 
         let dag = Dag { tasks: vec![task] };
@@ -148,23 +192,6 @@ mod tests {
     }
 }
 
-/// Types of computation that tasks can perform.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum ComputationType {
-    GeneralPurpose,     // General CPU workloads
-    HighlyParallel,     // GPU-like parallel processing
-    Reconfigurable,     // FPGA/CGRA adaptable logic
-    MemoryBound,        // PIM memory-intensive operations
-}
-
-/// Characteristics of a computational task for hardware selection.
-#[derive(Debug, Clone)]
-pub struct TaskCharacteristics {
-    pub computation_type: ComputationType,
-    pub data_size: usize,           // Size of data to process in bytes
-    pub parallelism_factor: u32,    // Degree of parallelism (1 = sequential, >1 = parallel)
-    pub memory_intensity: f32,      // 0.0 = compute-bound, 1.0 = memory-bound
-}
 
 /// Types of hardware tiles available in the system.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

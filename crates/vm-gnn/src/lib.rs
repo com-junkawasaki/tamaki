@@ -51,6 +51,9 @@ pub mod hardware;
 // Training system for GNN
 pub mod training;
 
+// Gemini 2.5 Pro integration for teacher data
+pub mod gemini;
+
 // Synthetic data generation module (DEPRECATED)
 pub mod synthesis;
 
@@ -66,6 +69,7 @@ pub use crate::hardware::*;
 // pub use crate::training::*; // Deprecated
 // pub use crate::synthesis::*; // Deprecated
 pub use crate::training::*;
+pub use crate::gemini::*;
 pub use crate::model::*;
 
 /// Convert computation patterns to Program Interaction Hypergraph.

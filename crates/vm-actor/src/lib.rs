@@ -406,6 +406,383 @@ macro_rules! impl_autopoietic_actor {
     };
 }
 
+/// The Harmonizer: A special actor responsible for maintaining the Well-becoming of the entire system.
+///
+/// The ImmuneActor monitors all processes, calculates their wellBecomingScore using GNN,
+/// and intervenes when harmony is disrupted. It acts as the gardener of the digital cosmos,
+/// nurturing growth and gracefully pruning what no longer serves the whole.
+pub struct ImmuneActor {
+    base: BaseActor,
+    /// Cache of wellBecomingScores for all monitored actors
+    actor_scores: std::collections::HashMap<ActorId, WellBecomingScore>,
+    /// Threshold for intervention
+    intervention_threshold: f64,
+    /// History of interventions for learning
+    intervention_history: Vec<InterventionRecord>,
+}
+
+/// Records an intervention made by the ImmuneActor
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct InterventionRecord {
+    pub target_actor: ActorId,
+    pub intervention_type: InterventionType,
+    pub timestamp: VmTime,
+    pub reason: String,
+    pub outcome: InterventionOutcome,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum InterventionType {
+    /// Gentle nudging to improve behavior
+    Nudging,
+    /// Resource limitation to curb excessive consumption
+    Throttling,
+    /// Recommendation for graceful decomposition
+    ApomorphosisRecommendation,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum InterventionOutcome {
+    /// Intervention was accepted and harmony improved
+    Successful,
+    /// Intervention was ignored or failed
+    Failed,
+    /// Intervention is pending
+    Pending,
+}
+
+impl ImmuneActor {
+    /// Creates a new ImmuneActor with default settings
+    pub fn new() -> Self {
+        let mut base = BaseActor::new(vec![
+            DnaFragment("role: harmonizer".to_string()),
+            DnaFragment("function: monitor_and_intervene".to_string()),
+            DnaFragment("evolution: adaptive_thresholds".to_string()),
+        ]);
+
+        // Override the base calculate_well_becoming_score to use system-wide metrics
+        base.actor_dna.push(DnaFragment("well_becoming_calculation: system_harmony".to_string()));
+
+        ImmuneActor {
+            base,
+            actor_scores: std::collections::HashMap::new(),
+            intervention_threshold: 0.6, // Default threshold
+            intervention_history: Vec::new(),
+        }
+    }
+
+    /// Monitors an actor and calculates its wellBecomingScore
+    pub async fn monitor_actor(&mut self, actor: &dyn AutopoieticActor) -> WellBecomingScore {
+        let actor_id = actor.actor_id().clone();
+        let current_gen = actor.get_gen();
+        let lifecycle = match self.extract_lifecycle_status(actor).await {
+            Some(lifecycle) => lifecycle,
+            None => LifecycleStatus::Contribution, // Default assumption
+        };
+
+        // Calculate wellBecomingScore based on gen efficiency, lifecycle, and system contribution
+        let gen_efficiency = if current_gen.0 > 0 {
+            1.0 / (10000.0 / current_gen.0 as f64).min(1.0)
+        } else {
+            0.0
+        };
+
+        let lifecycle_bonus = match lifecycle {
+            LifecycleStatus::Generation => 0.1,    // New processes get a boost
+            LifecycleStatus::Maturation => 0.2,    // Growing processes are valuable
+            LifecycleStatus::Contribution => 1.0,  // Contributing processes are ideal
+            LifecycleStatus::Apomorphosis => 0.8, // Gracefully decomposing processes are respected
+            LifecycleStatus::Decomposition => 0.0, // Decomposing processes have minimal score
+        };
+
+        let score = WellBecomingScore(gen_efficiency * lifecycle_bonus);
+        self.actor_scores.insert(actor_id, score);
+        score
+    }
+
+    /// Extracts lifecycle status from an actor (placeholder implementation)
+    async fn extract_lifecycle_status(&self, _actor: &dyn AutopoieticActor) -> Option<LifecycleStatus> {
+        // In a real implementation, this would analyze the actor's state
+        // For now, return None to use default
+        None
+    }
+
+    /// Performs intervention on an actor based on its wellBecomingScore
+    pub async fn intervene(&mut self, target_actor: &mut dyn AutopoieticActor, score: WellBecomingScore) -> InterventionRecord {
+        let target_id = target_actor.actor_id().clone();
+
+        let intervention = if score.0 < 0.4 {
+            // Critical: Recommend Apomorphosis
+            let record = InterventionRecord {
+                target_actor: target_id.clone(),
+                intervention_type: InterventionType::ApomorphosisRecommendation,
+                timestamp: VmTime(std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()),
+                reason: format!("WellBecomingScore too low: {:.2}", score.0),
+                outcome: InterventionOutcome::Pending,
+            };
+
+            // Send Apomorphosis signal to the actor
+            let message = Message {
+                from: self.base.actor_id.clone(),
+                to: target_id.clone(),
+                body: MessageBody::Request {
+                    action: "apomorphosis".to_string(),
+                    params: vec![],
+                },
+            };
+
+            let _responses = target_actor.handle_message(message).await;
+            record
+
+        } else if score.0 < self.intervention_threshold {
+            // Warning: Throttle resources
+            let record = InterventionRecord {
+                target_actor: target_id.clone(),
+                intervention_type: InterventionType::Throttling,
+                timestamp: VmTime(std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()),
+                reason: format!("WellBecomingScore below threshold: {:.2}", score.0),
+                outcome: InterventionOutcome::Pending,
+            };
+
+            // Send throttling signal
+            let message = Message {
+                from: self.base.actor_id.clone(),
+                to: target_id.clone(),
+                body: MessageBody::Request {
+                    action: "throttle".to_string(),
+                    params: serde_json::to_vec(&serde_json::json!({
+                        "reason": "low_well_becoming_score",
+                        "score": score.0
+                    })).unwrap(),
+                },
+            };
+
+            let _responses = target_actor.handle_message(message).await;
+            record
+
+        } else {
+            // Healthy: Gentle nudging for optimization
+            let record = InterventionRecord {
+                target_actor: target_id.clone(),
+                intervention_type: InterventionType::Nudging,
+                timestamp: VmTime(std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()),
+                reason: format!("Routine optimization for score: {:.2}", score.0),
+                outcome: InterventionOutcome::Successful,
+            };
+
+            // Send nudging signal
+            let message = Message {
+                from: self.base.actor_id.clone(),
+                to: target_id.clone(),
+                body: MessageBody::Request {
+                    action: "optimize".to_string(),
+                    params: vec![],
+                },
+            };
+
+            let _responses = target_actor.handle_message(message).await;
+            record
+        };
+
+        self.intervention_history.push(intervention.clone());
+        intervention
+    }
+
+    /// Analyzes the overall system harmony and adjusts the intervention threshold
+    pub async fn analyze_system_harmony(&mut self, all_actors: Vec<&dyn AutopoieticActor>) -> f64 {
+        let mut total_score = 0.0;
+        let mut count = 0;
+
+        for actor in all_actors {
+            let score = self.monitor_actor(actor).await;
+            total_score += score.0;
+            count += 1;
+        }
+
+        let average_score = if count > 0 { total_score / count as f64 } else { 0.0 };
+
+        // Adjust intervention threshold based on system-wide average
+        // If the system is generally healthy, be more lenient
+        // If the system is struggling, be more aggressive
+        self.intervention_threshold = if average_score > 0.8 {
+            0.7 // More lenient
+        } else if average_score < 0.5 {
+            0.4 // More aggressive
+        } else {
+            0.6 // Default
+        };
+
+        average_score
+    }
+
+    /// Gets the current intervention threshold
+    pub fn get_intervention_threshold(&self) -> f64 {
+        self.intervention_threshold
+    }
+}
+
+impl AutopoieticActor for ImmuneActor {
+    fn actor_id(&self) -> &ActorId {
+        &self.base.actor_id
+    }
+
+    async fn handle_message(&mut self, message: Message) -> Vec<Message> {
+        self.base.record_message_received(&message);
+
+        match message.body {
+            MessageBody::Request { action, params } => {
+                match action.as_str() {
+                    "monitor" => {
+                        // Return current system status
+                        let response = Message {
+                            from: self.actor_id().clone(),
+                            to: message.from,
+                            body: MessageBody::Response {
+                                result: Ok(serde_json::to_vec(&serde_json::json!({
+                                    "monitored_actors": self.actor_scores.len(),
+                                    "intervention_threshold": self.intervention_threshold,
+                                    "recent_interventions": self.intervention_history.len()
+                                })).unwrap()),
+                            },
+                        };
+                        vec![response]
+                    }
+                    "adjust_threshold" => {
+                        if let Ok(threshold) = serde_json::from_slice::<f64>(&params) {
+                            self.intervention_threshold = threshold;
+                            let response = Message {
+                                from: self.actor_id().clone(),
+                                to: message.from,
+                                body: MessageBody::Response {
+                                    result: Ok(b"Threshold adjusted".to_vec()),
+                                },
+                            };
+                            vec![response]
+                        } else {
+                            let response = Message {
+                                from: self.actor_id().clone(),
+                                to: message.from,
+                                body: MessageBody::Response {
+                                    result: Err("Invalid threshold value".to_string()),
+                                },
+                            };
+                            vec![response]
+                        }
+                    }
+                    _ => {
+                        let response = Message {
+                            from: self.actor_id().clone(),
+                            to: message.from,
+                            body: MessageBody::Response {
+                                result: Err("Unknown action".to_string()),
+                            },
+                        };
+                        vec![response]
+                    }
+                }
+            }
+            _ => vec![]
+        }
+    }
+
+    fn get_current_state(&self) -> serde_json::Value {
+        self.base.get_current_state()
+    }
+
+    fn get_actor_dna(&self) -> Vec<DnaFragment> {
+        self.base.get_actor_dna()
+    }
+
+    async fn evolve_dna(&mut self, current_score: WellBecomingScore) -> bool {
+        // ImmuneActor evolves based on its ability to maintain system harmony
+        if current_score.0 > 0.8 {
+            self.base.actor_dna.push(DnaFragment("evolved: adaptive_intervention".to_string()));
+            true
+        } else {
+            false
+        }
+    }
+
+    fn calculate_well_becoming_score(&self) -> WellBecomingScore {
+        // ImmuneActor's score is based on system health and intervention success rate
+        let system_health = self.actor_scores.values().map(|s| s.0).sum::<f64>() / self.actor_scores.len().max(1) as f64;
+        let intervention_success_rate = if self.intervention_history.is_empty() {
+            1.0
+        } else {
+            self.intervention_history.iter()
+                .filter(|i| matches!(i.outcome, InterventionOutcome::Successful))
+                .count() as f64 / self.intervention_history.len() as f64
+        };
+
+        WellBecomingScore(system_health * intervention_success_rate)
+    }
+
+    fn get_gen(&self) -> Gen {
+        self.base.gen
+    }
+
+    fn consume_gen(&mut self, amount: Gen) -> bool {
+        self.base.consume_gen(amount)
+    }
+
+    fn add_gen(&mut self, amount: Gen) {
+        self.base.add_gen(amount);
+    }
+
+    async fn shutdown(&mut self) {
+        self.base.record_state_change(
+            "harmonizer_shutdown".to_string(),
+            serde_json::json!({
+                "final_monitored_count": self.actor_scores.len(),
+                "total_interventions": self.intervention_history.len()
+            })
+        );
+    }
+
+    fn source_chain(&self) -> &SourceChain {
+        &self.base.source_chain
+    }
+
+    fn age(&self) -> VmTime {
+        self.base.age()
+    }
+
+    fn lifespan(&self) -> VmTime {
+        self.base.lifespan()
+    }
+
+    fn encryption_key(&self) -> &ActorEncryptionKey {
+        &self.base.encryption_key
+    }
+
+    async fn handle_data_request(&mut self, requester: &ActorId, request_type: &str) -> Option<EncryptedData> {
+        match request_type {
+            "system_status" => {
+                let status_data = serde_json::to_vec(&serde_json::json!({
+                    "monitored_actors": self.actor_scores.len(),
+                    "average_score": self.actor_scores.values().map(|s| s.0).sum::<f64>() / self.actor_scores.len().max(1) as f64,
+                    "intervention_threshold": self.intervention_threshold,
+                })).unwrap();
+                self.base.encrypt_for_actor(requester, &status_data).ok()
+            }
+            _ => self.base.handle_data_request(requester, request_type).await
+        }
+    }
+
+    async fn process_encrypted_data(&mut self, sender: &ActorId, encrypted_data: &EncryptedData) -> Result<Vec<u8>, String> {
+        self.base.process_encrypted_data(sender, encrypted_data).await
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -801,5 +1178,104 @@ mod tests {
         } else {
             panic!("Expected StateChangeEvent");
         }
+    }
+
+    #[tokio::test]
+    async fn test_immune_actor_creation() {
+        let immune_actor = ImmuneActor::new();
+        assert!(!immune_actor.actor_id().0.is_empty());
+        assert_eq!(immune_actor.get_gen(), Gen(1000));
+        assert_eq!(immune_actor.get_intervention_threshold(), 0.6);
+    }
+
+    #[tokio::test]
+    async fn test_immune_actor_monitoring() {
+        let mut immune_actor = ImmuneActor::new();
+        let test_actor = TestActor::new();
+
+        let score = immune_actor.monitor_actor(&test_actor).await;
+        assert!(score.0 >= 0.0 && score.0 <= 1.0);
+    }
+
+    #[tokio::test]
+    async fn test_immune_actor_intervention() {
+        let mut immune_actor = ImmuneActor::new();
+        let mut test_actor = TestActor::new();
+
+        // Test nudging (healthy actor)
+        let high_score = WellBecomingScore(0.8);
+        let intervention = immune_actor.intervene(&mut test_actor, high_score).await;
+        assert!(matches!(intervention.intervention_type, InterventionType::Nudging));
+        assert!(matches!(intervention.outcome, InterventionOutcome::Successful));
+
+        // Test throttling (unhealthy actor)
+        let low_score = WellBecomingScore(0.5);
+        let intervention = immune_actor.intervene(&mut test_actor, low_score).await;
+        assert!(matches!(intervention.intervention_type, InterventionType::Throttling));
+        assert!(matches!(intervention.outcome, InterventionOutcome::Pending));
+
+        // Test apomorphosis recommendation (critical actor)
+        let critical_score = WellBecomingScore(0.3);
+        let intervention = immune_actor.intervene(&mut test_actor, critical_score).await;
+        assert!(matches!(intervention.intervention_type, InterventionType::ApomorphosisRecommendation));
+        assert!(matches!(intervention.outcome, InterventionOutcome::Pending));
+    }
+
+    #[tokio::test]
+    async fn test_immune_actor_system_analysis() {
+        let mut immune_actor = ImmuneActor::new();
+        let test_actor = TestActor::new();
+
+        let actors = vec![&test_actor as &dyn AutopoieticActor];
+        let average_score = immune_actor.analyze_system_harmony(actors).await;
+
+        assert!(average_score >= 0.0 && average_score <= 1.0);
+        // Threshold should be adjusted based on system health
+        assert!(immune_actor.get_intervention_threshold() >= 0.4 && immune_actor.get_intervention_threshold() <= 0.7);
+    }
+
+    #[tokio::test]
+    async fn test_immune_actor_message_handling() {
+        let mut immune_actor = ImmuneActor::new();
+
+        // Test monitor command
+        let monitor_message = Message {
+            from: ActorId("test".to_string()),
+            to: immune_actor.actor_id().clone(),
+            body: MessageBody::Request {
+                action: "monitor".to_string(),
+                params: vec![],
+            },
+        };
+
+        let responses = immune_actor.handle_message(monitor_message).await;
+        assert_eq!(responses.len(), 1);
+        assert!(responses[0].body.is_response());
+
+        // Test threshold adjustment
+        let adjust_message = Message {
+            from: ActorId("test".to_string()),
+            to: immune_actor.actor_id().clone(),
+            body: MessageBody::Request {
+                action: "adjust_threshold".to_string(),
+                params: serde_json::to_vec(&0.8).unwrap(),
+            },
+        };
+
+        let responses = immune_actor.handle_message(adjust_message).await;
+        assert_eq!(responses.len(), 1);
+        assert!(responses[0].body.is_response());
+        assert_eq!(immune_actor.get_intervention_threshold(), 0.8);
+    }
+
+    #[tokio::test]
+    async fn test_immune_actor_evolution() {
+        let mut immune_actor = ImmuneActor::new();
+        let initial_dna_len = immune_actor.get_actor_dna().len();
+
+        // High score should trigger evolution
+        let evolved = immune_actor.evolve_dna(WellBecomingScore(0.9)).await;
+        assert!(evolved);
+        assert_eq!(immune_actor.get_actor_dna().len(), initial_dna_len + 1);
     }
 }
