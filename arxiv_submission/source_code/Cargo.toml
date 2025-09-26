@@ -2,7 +2,7 @@
 resolver = "2" # Use the edition 2021 resolver
 members = [
     # Multi-crate architecture
-    "crates/vm-types",
+    "crates/vm_types",
     "crates/vm-core",
     "crates/vm-memory",
     "crates/vm-cpu",

@@ -4,8 +4,8 @@
 //! Autopoietic VM ecosystem. These types form the fundamental vocabulary for
 //! actors, messages, and the laws of the digital universe.
 
-use aes_gcm::{Aes256Gcm, Key, Nonce};
-use aes_gcm::aead::{Aead, NewAead};
+use aes_gcm::{Aes256Gcm, Key, Nonce, KeyInit};
+use aes_gcm::aead::Aead;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use std::convert::TryInto;
@@ -53,7 +53,8 @@ impl ActorEncryptionKey {
 
     /// Encrypts data using this key.
     pub fn encrypt(&self, data: &[u8]) -> Result<EncryptedData, String> {
-        let cipher = Aes256Gcm::new(Key::from_slice(&self.0));
+        let key = Key::<Aes256Gcm>::from_slice(&self.0);
+        let cipher = Aes256Gcm::new(key);
         let mut nonce_bytes = [0u8; 12];
         rand::thread_rng().fill_bytes(&mut nonce_bytes);
         let nonce = Nonce::from_slice(&nonce_bytes);
@@ -69,7 +70,8 @@ impl ActorEncryptionKey {
 
     /// Decrypts data using this key.
     pub fn decrypt(&self, encrypted_data: &EncryptedData) -> Result<Vec<u8>, String> {
-        let cipher = Aes256Gcm::new(Key::from_slice(&self.0));
+        let key = Key::<Aes256Gcm>::from_slice(&self.0);
+        let cipher = Aes256Gcm::new(key);
         let nonce = Nonce::from_slice(&encrypted_data.nonce);
 
         cipher.decrypt(nonce, encrypted_data.ciphertext.as_slice())

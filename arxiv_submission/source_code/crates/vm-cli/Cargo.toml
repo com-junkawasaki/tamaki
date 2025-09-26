@@ -11,7 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 vm_core = { path = "../vm-core" }
-vm_types = { path = "../vm-types" }
+vm_types = { path = "../vm_types" }
 vm_memory = { path = "../vm-memory" }
 vm_cpu = { path = "../vm-cpu" }
 vm_scheduler = { path = "../vm-scheduler" }

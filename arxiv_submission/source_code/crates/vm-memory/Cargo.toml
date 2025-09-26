@@ -10,4 +10,4 @@ name = "vm_memory"
 path = "src/lib.rs"
 
 [dependencies]
-vm_types = { path = "../vm-types" }
+vm_types = { path = "../vm_types" }

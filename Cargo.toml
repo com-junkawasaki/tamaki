@@ -2,7 +2,7 @@
 resolver = "2" # Use the edition 2021 resolver
 members = [
     # --- 1. Foundational Crates ---
-    "crates/vm-types",
+    "crates/vm_types",
     "crates/vm-meta-dna",
     "crates/vm-dht",
     "crates/vm-source-chain",
@@ -23,6 +23,28 @@ members = [
     "crates/vm-benchmarks",
 ]
 
+[workspace.dependencies]
+tokio = { version = "1.0", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+async-trait = "0.1"
+anyhow = "1.0"
+blake3 = "1.5"
+base64 = "0.21"
+bs58 = "0.5"
+aes-gcm = "0.10"
+rand = "0.8"
+criterion = { version = "0.5", features = ["html_reports"] }
+twox-hash = "1.6"
+rayon = "1.8"
+candle-core = "0.9"
+candle-nn = "0.9"
+candle-transformers = "0.9"
+tokenizers = "0.22"
+hf-hub = "0.4"
+reqwest = { version = "0.12", features = ["blocking"] }
+half = "2.6"
+
 [profile.release]
 lto = true
 codegen-units = 1
@@ -33,16 +55,3 @@ strip = true
 lto = true
 codegen-units = 1
 opt-level = 3
-
-[workspace.dependencies]
-criterion = { version = "0.5", features = ["html_reports"] }
-twox-hash = "1.6"
-rayon = "1.8"
-tokio = { version = "1.0", features = ["full"] }
-candle-core = "0.9"
-candle-nn = "0.9"
-candle-transformers = "0.9"
-tokenizers = "0.22"
-hf-hub = "0.4"
-reqwest = { version = "0.12", features = ["blocking"] }
-half = "2.6"
