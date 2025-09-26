@@ -86,31 +86,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("   Initial energy pool: {} units", energy_pool);
 
             // Create actual VM runtime
-            match tokio::runtime::Runtime::new() {
-                Ok(runtime) => {
-                    runtime.block_on(async {
-                        match VmRuntime::new().await {
-                            Ok(vm) => {
-                                let vm_arc = Arc::new(vm);
-                                let mut global_vm = VM_RUNTIME.lock().await;
-                                *global_vm = Some(vm_arc);
+            match VmRuntime::new().await {
+                Ok(vm) => {
+                    let vm_arc = Arc::new(vm);
+                    let mut global_vm = VM_RUNTIME.lock().await;
+                    *global_vm = Some(vm_arc);
 
-                                println!("✅ Universe created successfully!");
-                                println!("   Universe ID: default");
-                                println!("   Runtime initialized with {} energy units", energy_pool);
-                                println!();
-                                println!("💡 Tip: Use 'spawn-oracle' to create the first actor");
-                            }
-                            Err(e) => {
-                                println!("❌ Failed to create VM runtime: {:?}", e);
-                            }
-                        }
-                    });
+                    println!("✅ Universe created successfully!");
+                    println!("   Universe ID: default");
+                    println!("   Runtime initialized with {} energy units", energy_pool);
+                    println!();
+                    println!("💡 Tip: Use 'spawn-oracle' to create the first actor");
                 }
                 Err(e) => {
-                    println!("❌ Failed to create Tokio runtime: {:?}", e);
+                    println!("❌ Failed to create VM runtime: {:?}", e);
                 }
-            }
         }
 
         Commands::Status { universe_id } => {
@@ -139,24 +129,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             DnaFragment("well_becoming_optimization".to_string()),
                         ];
 
-                        match tokio::runtime::Runtime::new() {
-                            Ok(runtime) => {
-                                runtime.block_on(async {
-                                    match vm.create_actor::<PhiOracle>(dna).await {
-                                        Ok(actor_id) => {
-                                            println!("✅ PhiOracle spawned successfully!");
-                                            println!("   Actor ID: {}", actor_id.0);
-                                            println!("   Role: Universe consciousness and Well-being monitoring");
-                                            println!("   Current Φ: {:.3}", 0.800); // Placeholder
-                                        }
-                                        Err(e) => {
-                                            println!("❌ Failed to spawn actor: {:?}", e);
-                                        }
-                                    }
-                                });
+                        match vm.create_actor::<PhiOracle>(dna).await {
+                            Ok(actor_id) => {
+                                println!("✅ PhiOracle spawned successfully!");
+                                println!("   Actor ID: {}", actor_id.0);
+                                println!("   Role: Universe consciousness and Well-being monitoring");
+                                println!("   Current Φ: {:.3}", 0.800); // Placeholder
                             }
                             Err(e) => {
-                                println!("❌ Failed to create Tokio runtime: {:?}", e);
+                                println!("❌ Failed to spawn actor: {:?}", e);
                             }
                         }
                     } else {
@@ -176,25 +157,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             match vm {
                 Ok(vm_guard) => {
                     if let Some(vm) = vm_guard.as_ref() {
-                        match tokio::runtime::Runtime::new() {
-                            Ok(runtime) => {
-                                runtime.block_on(async {
-                                    match vm.create_actor::<InformationLifeForm>(vec![]).await {
-                                        Ok(actor_id) => {
-                                            println!("✅ InformationLifeForm spawned successfully!");
-                                            println!("   Actor ID: {}", actor_id.0);
-                                            println!("   Role: Autonomous information life form");
-                                            println!("   Characteristics: Self-evolving, Well-becoming optimized");
-                                            println!("   DNA fragments: 3 (life-oriented)");
-                                        }
-                                        Err(e) => {
-                                            println!("❌ Failed to spawn life form: {:?}", e);
-                                        }
-                                    }
-                                });
+                        match vm.create_actor::<InformationLifeForm>(vec![]).await {
+                            Ok(actor_id) => {
+                                println!("✅ InformationLifeForm spawned successfully!");
+                                println!("   Actor ID: {}", actor_id.0);
+                                println!("   Role: Autonomous information life form");
+                                println!("   Characteristics: Self-evolving, Well-becoming optimized");
+                                println!("   DNA fragments: 3 (life-oriented)");
                             }
                             Err(e) => {
-                                println!("❌ Failed to create Tokio runtime: {:?}", e);
+                                println!("❌ Failed to spawn life form: {:?}", e);
                             }
                         }
                     } else {
@@ -216,18 +188,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if let Some(vm) = vm_guard.as_ref() {
                         // In a real implementation, we would query all actors for their Φ
                         // For now, we'll simulate a universe Φ based on actor count
-                        match tokio::runtime::Runtime::new() {
-                            Ok(runtime) => {
-                                runtime.block_on(async {
-                                    let actors = vm.actors.read().await;
-                                    let actor_count = actors.len();
+                        let actors = vm.actors.read().await;
+                        let actor_count = actors.len();
 
-                                    // Simulate universe Φ based on actor count and activity
-                                    let universe_phi = if actor_count > 0 {
-                                        0.8 // With actors, universe has good Φ
-        } else {
-                                        0.0 // No actors, universe is dormant
-                                    };
+                        // Simulate universe Φ based on actor count and activity
+                        let universe_phi = if actor_count > 0 {
+                            0.8 // With actors, universe has good Φ
+                        } else {
+                            0.0 // No actors, universe is dormant
+                        };
 
                                     println!("✅ Universe Φ: {:.6}", universe_phi);
                                     println!("   Interpretation:");
@@ -242,11 +211,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     }
                                     println!("   Active actors: {}", actor_count);
                                 });
-                            }
-                            Err(e) => {
-                                println!("❌ Failed to create Tokio runtime: {:?}", e);
-                            }
-                        }
+                }
                     } else {
                         println!("❌ No VM runtime available. Create a universe first with 'create-universe'");
                     }
@@ -264,33 +229,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             match vm {
                 Ok(vm_guard) => {
                     if let Some(vm) = vm_guard.as_ref() {
-                        match tokio::runtime::Runtime::new() {
-                            Ok(runtime) => {
-                                runtime.block_on(async {
-                                    let actors = vm.actors.read().await;
-                                    let actor_count = actors.len();
+                        let actors = vm.actors.read().await;
+                        let actor_count = actors.len();
 
-                                    if actor_count == 0 {
-                                        println!("   (No actors currently active - spawn PhiOracle to begin)");
-                                    } else {
-                                        println!("   Active actors: {}", actor_count);
-                                        for (actor_id, actor) in actors.iter() {
-                                            let age = actor.age();
-                                            let phi = actor.calculate_phi();
-                                            let energy = actor.get_energy();
+                        if actor_count == 0 {
+                            println!("   (No actors currently active - spawn PhiOracle to begin)");
+                        } else {
+                            println!("   Active actors: {}", actor_count);
+                            for (actor_id, actor) in actors.iter() {
+                                let age = actor.age();
+                                let phi = actor.calculate_phi();
+                                let energy = actor.get_energy();
 
-                                            println!("   • Actor {}: Φ={:.3}, Age={} ticks, Energy={}",
-                                                actor_id.0, phi.0, age.0, energy.0);
-                                        }
-                                    }
-                                    println!();
-                                    println!("💡 Tip: Use 'spawn-oracle' to create the first actor");
-                                });
-                            }
-                            Err(e) => {
-                                println!("❌ Failed to create Tokio runtime: {:?}", e);
+                                println!("   • Actor {}: Φ={:.3}, Age={} ticks, Energy={}",
+                                    actor_id.0, phi.0, age.0, energy.0);
                             }
                         }
+                        println!();
+                        println!("💡 Tip: Use 'spawn-oracle' to create the first actor");
                     } else {
                         println!("❌ No VM runtime available. Create a universe first with 'create-universe'");
                     }
