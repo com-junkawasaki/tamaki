@@ -13,5 +13,3 @@ vm-types = { path = "../../../vm-types" }
 vm-source-chain = { path = "../../../vm-source-chain" }
 actors-interfaces = { path = "../../interfaces" }
 actors-core = { path = "../../core" }
-actors-gnn-service = { path = "../../services/gnn_service" }
-actors-teacher-service = { path = "../../services/teacher_service" }

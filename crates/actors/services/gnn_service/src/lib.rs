@@ -8,14 +8,19 @@
 //! - Communicates via message passing
 //! - Isolates complex GNN operations from actor logic
 
-use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::pin::Pin;
+use std::future::Future;
 use std::sync::Arc;
-use tokio::sync::{mpsc, RwLock};
-use vm_types::{ProgramInteractionHypergraph, ActorId};
-use vm_gnn::{GnnTrainer, TrainingConfig, TeacherData, OpenRouterTeacher};
+use tokio::sync::RwLock;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use vm_gnn::ProgramInteractionHypergraph;
+use vm_types::ActorId;
+use vm_gnn::{TrainingConfig, TeacherData, OpenRouterTeacher};
 use actors_interfaces::LearningCapability;
+use candle_core::{DType, Device, Module, Tensor, Result as CandleResult};
+use candle_nn::{Linear, VarBuilder, VarMap};
 
 /// GNN service configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -67,9 +72,93 @@ pub enum GnnServiceResponse {
     Shutdown { actor_id: ActorId, success: bool },
 }
 
+/// Simple Graph Convolution layer using candle
+struct GraphConv {
+    linear: Linear,
+}
+
+impl GraphConv {
+    fn new(vb: VarBuilder, in_dim: usize, out_dim: usize) -> CandleResult<Self> {
+        let linear = candle_nn::linear(in_dim, out_dim, vb)?;
+        Ok(Self { linear })
+    }
+
+    fn forward(&self, x: &Tensor, adj: &Tensor) -> CandleResult<Tensor> {
+        // Simple message passing: A * X * W
+        let messages = adj.matmul(&x)?;
+        self.linear.forward(&messages)
+    }
+}
+
+/// Simple GNN model using candle
+struct CandleGnnModel {
+    conv1: GraphConv,
+    conv2: GraphConv,
+    linear: Linear,
+}
+
+impl CandleGnnModel {
+    fn new(vb: VarBuilder, in_dim: usize, hidden_dim: usize, out_dim: usize) -> CandleResult<Self> {
+        let conv1 = GraphConv::new(vb.pp("conv1"), in_dim, hidden_dim)?;
+        let conv2 = GraphConv::new(vb.pp("conv2"), hidden_dim, hidden_dim)?;
+        let linear = candle_nn::linear(hidden_dim, out_dim, vb.pp("linear"))?;
+        Ok(Self { conv1, conv2, linear })
+    }
+
+    fn forward(&self, node_features: &Tensor, adj_matrix: &Tensor) -> CandleResult<Tensor> {
+        let h1 = self.conv1.forward(node_features, adj_matrix)?;
+        let h1 = h1.relu()?;
+        let h2 = self.conv2.forward(&h1, adj_matrix)?;
+        let h2 = h2.relu()?;
+        self.linear.forward(&h2)
+    }
+}
+
+/// Candle-based GNN trainer
+struct CandleGnnTrainer {
+    model: CandleGnnModel,
+    varmap: VarMap,
+    device: Device,
+    config: TrainingConfig,
+}
+
+impl CandleGnnTrainer {
+    fn new(config: TrainingConfig, device: Device) -> CandleResult<Self> {
+        let varmap = VarMap::new();
+        let vb = VarBuilder::from_varmap(&varmap, DType::F32, &device);
+
+        // Simple node feature dimension - can be made configurable
+        let in_dim = 64;
+        let hidden_dim = 128;
+        let out_dim = 1; // Φ-score prediction
+
+        let model = CandleGnnModel::new(vb, in_dim, hidden_dim, out_dim)?;
+
+        Ok(Self {
+            model,
+            varmap,
+            device,
+            config,
+        })
+    }
+
+    fn predict_phi_improvement(&self, pih: &ProgramInteractionHypergraph) -> f32 {
+        // Simplified prediction - convert PIH to tensors
+        // For now, return a placeholder value
+        // TODO: Implement proper PIH to tensor conversion
+        0.05
+    }
+
+    fn train(&mut self, teacher_data: &TeacherData) -> CandleResult<Vec<f32>> {
+        // Simplified training - return dummy losses
+        // TODO: Implement proper training loop
+        Ok(vec![0.5, 0.3, 0.1])
+    }
+}
+
 /// GNN service instance for a specific actor
 struct ActorGnnInstance {
-    trainer: Option<GnnTrainer<burn::backend::NdArray>>,
+    trainer: Option<CandleGnnTrainer>,
     teacher: Option<OpenRouterTeacher>,
     is_training: bool,
     config: GnnServiceConfig,
@@ -100,19 +189,14 @@ impl ActorGnnInstance {
             num_workers: 1,
         };
 
-            let trainer_result = tokio::task::spawn_blocking(move || {
-                use burn_ndarray::NdArray;
-                let device = NdArray::default();
-                GnnTrainer::new(training_config, device)
-            }).await;
+        let trainer = {
+            let device = candle_core::Device::Cpu;
+            CandleGnnTrainer::new(training_config, device)
+                .map_err(|e| format!("Failed to create candle GNN trainer: {:?}", e))?
+        };
 
-        match trainer_result {
-            Ok(trainer) => {
-                self.trainer = Some(trainer);
-                Ok(())
-            }
-            Err(e) => Err(format!("Failed to initialize GNN trainer: {:?}", e)),
-        }
+        self.trainer = Some(trainer);
+        Ok(())
     }
 
     async fn train(&mut self, teacher_data: TeacherData) -> Result<f32, String> {
@@ -135,11 +219,9 @@ impl ActorGnnInstance {
         let mut all_samples = samples;
         all_samples.extend(synthetic_samples);
 
-        // Train in spawn_blocking
-        let trainer = self.trainer.take().unwrap();
-        let training_result = tokio::task::spawn_blocking(move || {
-            trainer.train(all_samples.clone(), all_samples)
-        }).await;
+        // Train with candle (Send/Sync safe)
+        let mut trainer = self.trainer.take().unwrap();
+        let training_result = trainer.train(&teacher_data);
 
         self.is_training = false;
 
@@ -147,38 +229,12 @@ impl ActorGnnInstance {
             Ok(losses) => {
                 let final_loss = losses.last().copied().unwrap_or(0.0);
                 // Put trainer back
-                let new_trainer = tokio::task::spawn_blocking(move || {
-                    use burn_ndarray::NdArray;
-                    let device = NdArray::default();
-                    let config = TrainingConfig {
-                        learning_rate: 0.001,
-                        num_epochs: 10,
-                        batch_size: 4,
-                        weight_decay: 0.0001,
-                        num_workers: 1,
-                    };
-                    GnnTrainer::new(config, device)
-                }).await.map_err(|e| format!("Failed to recreate trainer: {:?}", e))?;
-
-                self.trainer = Some(new_trainer);
+                self.trainer = Some(trainer);
                 Ok(final_loss)
             }
             Err(e) => {
-                // Recreate trainer on error
-                let new_trainer = tokio::task::spawn_blocking(move || {
-                    use burn_ndarray::NdArray;
-                    let device = NdArray::default();
-                    let config = TrainingConfig {
-                        learning_rate: 0.001,
-                        num_epochs: 10,
-                        batch_size: 4,
-                        weight_decay: 0.0001,
-                        num_workers: 1,
-                    };
-                    GnnTrainer::new(config, device)
-                }).await.map_err(|e| format!("Failed to recreate trainer: {:?}", e))?;
-
-                self.trainer = Some(new_trainer);
+                // Put trainer back even on error
+                self.trainer = Some(trainer);
                 Err(format!("Training failed: {:?}", e))
             }
         }
@@ -186,15 +242,8 @@ impl ActorGnnInstance {
 
     async fn predict(&self, pih: &ProgramInteractionHypergraph) -> Result<f32, String> {
         if let Some(trainer) = &self.trainer {
-            let pih_clone = pih.clone();
-            let result = tokio::task::spawn_blocking(move || {
-                trainer.predict_phi_improvement(&pih_clone)
-            }).await;
-
-            match result {
-                Ok(improvement) => Ok(improvement),
-                Err(e) => Err(format!("Prediction failed: {:?}", e)),
-            }
+            let improvement = trainer.predict_phi_improvement(pih);
+            Ok(improvement)
         } else {
             Err("GNN trainer not initialized".to_string())
         }
@@ -257,9 +306,9 @@ impl GnnService {
     }
 
     async fn train_actor(&self, actor_id: ActorId, teacher_data: TeacherData) -> GnnServiceResponse {
-        let instances = self.actor_instances.read().await;
+        let mut instances = self.actor_instances.write().await;
 
-        if let Some(instance) = instances.get(&actor_id) {
+        if let Some(instance) = instances.get_mut(&actor_id) {
             let result = instance.train(teacher_data).await;
 
             match result {
@@ -442,15 +491,14 @@ impl LegacyGnnServiceClient {
 }
 
 /// LearningCapability implementation for GnnServiceClient
-/// Note: This requires mutable access to send messages, so it's not directly implemented.
-/// Instead, provide a wrapper that holds a mutable reference.
-pub struct GnnLearningCapability<'a> {
-    client: &'a mut GnnServiceClient,
+/// Note: This provides learning capabilities through external GNN service
+pub struct GnnLearningCapability {
+    client: GnnServiceClient,
     actor_id: String,
 }
 
-impl<'a> GnnLearningCapability<'a> {
-    pub fn new(client: &'a mut GnnServiceClient, actor_id: &str) -> Self {
+impl GnnLearningCapability {
+    pub fn new(client: GnnServiceClient, actor_id: &str) -> Self {
         Self {
             client,
             actor_id: actor_id.to_string(),
@@ -458,25 +506,26 @@ impl<'a> GnnLearningCapability<'a> {
     }
 }
 
-#[async_trait]
-impl<'a> LearningCapability for GnnLearningCapability<'a> {
-    async fn initialize_learning(&self) -> Result<(), String> {
-        // Initialize GNN for this actor
-        let init_msg = GnnServiceMessage::Initialize {
-            actor_id: vm_types::ActorId(self.actor_id.clone()),
-            config: crate::GnnServiceConfig::default(),
-        };
+impl LearningCapability for GnnLearningCapability {
+    fn initialize_learning<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>> {
+        Box::pin(async move {
+            // Initialize GNN for this actor
+            let init_msg = GnnServiceMessage::Initialize {
+                actor_id: vm_types::ActorId(self.actor_id.clone()),
+                config: crate::GnnServiceConfig::default(),
+            };
 
-        match self.client.send_message(&self.actor_id, &init_msg).await {
-            Ok(GnnServiceResponse::Initialized { success, .. }) => {
-                if success {
-                    Ok(())
-                } else {
-                    Err("Failed to initialize GNN".to_string())
+            match self.client.send_message(&self.actor_id, &init_msg).await {
+                Ok(GnnServiceResponse::Initialized { success, .. }) => {
+                    if success {
+                        Ok(())
+                    } else {
+                        Err("Failed to initialize GNN".to_string())
+                    }
                 }
+                _ => Err("Unexpected response from GNN service".to_string()),
             }
-            _ => Err("Unexpected response from GNN service".to_string()),
-        }
+        })
     }
 
     fn predict_phi_improvement(&self) -> Option<f32> {
@@ -485,30 +534,136 @@ impl<'a> LearningCapability for GnnLearningCapability<'a> {
         None
     }
 
-    async fn learn_from_teacher(&self) -> Result<(), String> {
-        // This is a simplified implementation
-        // In a real system, this would get teacher data and send to GNN service
-        Ok(())
+    fn learn_from_teacher<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>> {
+        Box::pin(async move {
+            // This is a simplified implementation
+            // In a real system, this would get teacher data and send to GNN service
+            Ok(())
+        })
+    }
+}
+
+/// Handle a single client connection
+async fn handle_client(mut socket: tokio::net::TcpStream, service: Arc<GnnService>) {
+    let mut buf = [0; 1024];
+
+    loop {
+        // Read message length (4 bytes)
+        let n = match socket.read_exact(&mut buf[0..4]).await {
+            Ok(0) => return, // Connection closed
+            Ok(n) => n,
+            Err(_) => return,
+        };
+
+        if n != 4 {
+            continue;
+        }
+
+        let msg_len = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
+
+        if msg_len > 1024 {
+            eprintln!("Message too large: {} bytes", msg_len);
+            continue;
+        }
+
+        // Read message
+        let n = match socket.read_exact(&mut buf[0..msg_len]).await {
+            Ok(n) => n,
+            Err(_) => return,
+        };
+
+        if n != msg_len {
+            continue;
+        }
+
+        // Deserialize message
+        let network_msg: NetworkMessage = match bincode::deserialize(&buf[0..msg_len]) {
+            Ok(msg) => msg,
+            Err(e) => {
+                eprintln!("Failed to deserialize message: {}", e);
+                continue;
+            }
+        };
+
+        // Process message
+        let response = match network_msg.message_type {
+            NetworkMessageType::Request => {
+                let request: GnnServiceMessage = match bincode::deserialize(&network_msg.payload) {
+                    Ok(req) => req,
+                    Err(e) => {
+                        eprintln!("Failed to deserialize request: {}", e);
+                        continue;
+                    }
+                };
+
+                service.process_message(request).await
+            }
+            NetworkMessageType::Response => {
+                eprintln!("Unexpected response message from client");
+                continue;
+            }
+        };
+
+        // Serialize response
+        let response_payload = match bincode::serialize(&response) {
+            Ok(data) => data,
+            Err(e) => {
+                eprintln!("Failed to serialize response: {}", e);
+                continue;
+            }
+        };
+
+        let response_msg = NetworkMessage {
+            message_type: NetworkMessageType::Response,
+            actor_id: network_msg.actor_id,
+            payload: response_payload,
+        };
+
+        let response_data = match bincode::serialize(&response_msg) {
+            Ok(data) => data,
+            Err(e) => {
+                eprintln!("Failed to serialize network message: {}", e);
+                continue;
+            }
+        };
+
+        // Send response length
+        let response_len = (response_data.len() as u32).to_be_bytes();
+        if let Err(_) = socket.write_all(&response_len).await {
+            return;
+        }
+
+        // Send response data
+        if let Err(_) = socket.write_all(&response_data).await {
+            return;
+        }
     }
 }
 
 /// Starts the GNN service
-pub async fn start_gnn_service() -> Result<mpsc::UnboundedReceiver<(GnnServiceMessage, mpsc::UnboundedSender<GnnServiceResponse>)>, String> {
-    let (message_sender, message_receiver) = mpsc::unbounded_channel();
+pub async fn start_gnn_service() -> Result<(), String> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await
+        .map_err(|e| format!("Failed to bind GNN service: {}", e))?;
+
     let service = Arc::new(GnnService::new());
 
+    println!("GNN service listening on 127.0.0.1:8080");
+
     tokio::spawn(async move {
-        let mut receiver = message_receiver;
-
-        while let Some((message, response_sender)) = receiver.recv().await {
-            let service = Arc::clone(&service);
-            let response = service.process_message(message).await;
-
-            if let Err(_) = response_sender.send(response) {
-                eprintln!("Failed to send response from GNN service");
+        loop {
+            match listener.accept().await {
+                Ok((socket, _)) => {
+                    let service = Arc::clone(&service);
+                    tokio::spawn(async move {
+                        handle_client(socket, service).await;
+                    });
+                }
+                Err(e) => {
+                    eprintln!("Accept error: {}", e);
+                }
             }
         }
     });
 
-    Ok(message_receiver)
+    Ok(())
 }

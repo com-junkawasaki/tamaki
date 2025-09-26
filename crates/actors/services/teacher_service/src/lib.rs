@@ -8,11 +8,14 @@
 //! - Provides teacher data generation
 //! - Isolates API calls and complex analysis from actor logic
 
-use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
+use std::pin::Pin;
+use std::future::Future;
 use tokio::sync::RwLock;
-use vm_types::{ProgramInteractionHypergraph, ActorId};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use vm_gnn::ProgramInteractionHypergraph;
+use vm_types::ActorId;
 use vm_gnn::{OpenRouterTeacher, TeacherData};
 use actors_interfaces::*;
 
@@ -214,6 +217,103 @@ struct NetworkMessage {
     payload: Vec<u8>,
 }
 
+/// Handle a single client connection
+async fn handle_client(mut socket: tokio::net::TcpStream, service: Arc<TeacherService>) {
+    let mut buf = [0; 1024];
+
+    loop {
+        // Read message length (4 bytes)
+        let n = match socket.read_exact(&mut buf[0..4]).await {
+            Ok(0) => return, // Connection closed
+            Ok(n) => n,
+            Err(_) => return,
+        };
+
+        if n != 4 {
+            continue;
+        }
+
+        let msg_len = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
+
+        if msg_len > 1024 {
+            eprintln!("Message too large: {} bytes", msg_len);
+            continue;
+        }
+
+        // Read message
+        let n = match socket.read_exact(&mut buf[0..msg_len]).await {
+            Ok(n) => n,
+            Err(_) => return,
+        };
+
+        if n != msg_len {
+            continue;
+        }
+
+        // Deserialize message
+        let network_msg: NetworkMessage = match bincode::deserialize(&buf[0..msg_len]) {
+            Ok(msg) => msg,
+            Err(e) => {
+                eprintln!("Failed to deserialize message: {}", e);
+                continue;
+            }
+        };
+
+        // Process message
+        let response = match network_msg.message_type {
+            NetworkMessageType::Request => {
+                let request: TeacherServiceMessage = match bincode::deserialize(&network_msg.payload) {
+                    Ok(req) => req,
+                    Err(e) => {
+                        eprintln!("Failed to deserialize request: {}", e);
+                        continue;
+                    }
+                };
+
+                service.process_message(request).await
+            }
+            NetworkMessageType::Response => {
+                eprintln!("Unexpected response message from client");
+                continue;
+            }
+        };
+
+        // Serialize response
+        let response_payload = match bincode::serialize(&response) {
+            Ok(data) => data,
+            Err(e) => {
+                eprintln!("Failed to serialize response: {}", e);
+                continue;
+            }
+        };
+
+        let response_msg = NetworkMessage {
+            message_type: NetworkMessageType::Response,
+            actor_id: network_msg.actor_id,
+            payload: response_payload,
+        };
+
+        let response_data = match bincode::serialize(&response_msg) {
+            Ok(data) => data,
+            Err(e) => {
+                eprintln!("Failed to serialize network message: {}", e);
+                continue;
+            }
+        };
+
+        // Send response length
+        let response_len = (response_data.len() as u32).to_be_bytes();
+        if let Err(_) = socket.write_all(&response_len).await {
+            return;
+        }
+
+        // Send response data
+        if let Err(_) = socket.write_all(&response_data).await {
+            return;
+        }
+    }
+}
+
 /// Teacher service client for actors to communicate with the external teacher process
 pub struct TeacherServiceClient {
     stream: tokio::net::TcpStream,
@@ -380,43 +480,58 @@ impl TeacherServiceLearningCapability {
     pub fn new(teacher_client: TeacherServiceClient) -> Self {
         Self { teacher_client }
     }
+
+    /// Analyze a PIH using the teacher service
+    pub async fn analyze_pih(&mut self, actor_id: &ActorId, pih: &ProgramInteractionHypergraph) -> Result<TeacherData, String> {
+        self.teacher_client.analyze_pih(actor_id, pih).await
+    }
 }
 
-#[async_trait]
 impl LearningCapability for TeacherServiceLearningCapability {
-    async fn initialize_learning(&self) -> Result<(), String> {
-        // Teacher service handles initialization separately
-        Ok(())
+    fn initialize_learning<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>> {
+        Box::pin(async move {
+            // Teacher service handles initialization separately
+            Ok(())
+        })
     }
 
     fn predict_phi_improvement(&self) -> Option<f32> {
-        // This would require cached predictions or separate prediction service
-        Some(0.05) // Placeholder
+        // Teacher service doesn't provide predictions
+        None
     }
 
-    async fn learn_from_teacher(&self) -> Result<(), String> {
-        // Learning is handled by GNN service, teacher provides data
-        Ok(())
+    fn learn_from_teacher<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>> {
+        Box::pin(async move {
+            // Teacher service provides learning data, not direct learning
+            Ok(())
+        })
     }
 }
 
 /// Starts the teacher service
-pub async fn start_teacher_service() -> Result<tokio::sync::mpsc::UnboundedReceiver<(TeacherServiceMessage, tokio::sync::mpsc::UnboundedSender<TeacherServiceResponse>)>, String> {
-    let (message_sender, message_receiver) = tokio::sync::mpsc::unbounded_channel();
+pub async fn start_teacher_service() -> Result<(), String> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:8081").await
+        .map_err(|e| format!("Failed to bind teacher service: {}", e))?;
+
     let service = Arc::new(TeacherService::new());
 
+    println!("Teacher service listening on 127.0.0.1:8081");
+
     tokio::spawn(async move {
-        let mut receiver = message_receiver;
-
-        while let Some((message, response_sender)) = receiver.recv().await {
-            let service = Arc::clone(&service);
-            let response = service.process_message(message).await;
-
-            if let Err(_) = response_sender.send(response) {
-                eprintln!("Failed to send response from teacher service");
+        loop {
+            match listener.accept().await {
+                Ok((socket, _)) => {
+                    let service = Arc::clone(&service);
+                    tokio::spawn(async move {
+                        handle_client(socket, service).await;
+                    });
+                }
+                Err(e) => {
+                    eprintln!("Accept error: {}", e);
+                }
             }
         }
     });
 
-    Ok(message_receiver)
+    Ok(())
 }

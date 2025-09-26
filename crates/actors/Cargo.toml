@@ -6,5 +6,4 @@ members = [
     "implementations/immune_actor",
     "implementations/phi_oracle_actor",
     "services/gnn_service",
-    "services/teacher_service",
 ]

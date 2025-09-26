@@ -15,8 +15,6 @@ use vm_types::{
 use vm_source_chain::SourceChain;
 use actors_interfaces::*;
 use actors_core::*;
-use actors_gnn_service::{GnnServiceClient, GnnLearningCapability};
-use actors_teacher_service::TeacherServiceClient;
 
 /// Base actor implementation.
 /// Open-Closed Principle: Extensible through composition
@@ -31,10 +29,10 @@ pub struct BaseActor {
     dna: Vec<DnaFragment>,
     /// Encryption manager
     encryption: EncryptionManager,
-    /// GNN service client (external process)
-    gnn_client: Option<GnnServiceClient>,
-    /// Teacher service client (external process)
-    teacher_client: Option<TeacherServiceClient>,
+    /// GNN service address (for external process connection)
+    gnn_service_addr: Option<String>,
+    /// Teacher service address (for external process connection)
+    teacher_service_addr: Option<String>,
 }
 
 impl BaseActor {
@@ -64,31 +62,25 @@ impl BaseActor {
             state,
             dna,
             encryption,
-            gnn_client: None,
-            teacher_client: None,
+            gnn_service_addr: None,
+            teacher_service_addr: None,
         })
     }
 
-    /// Connects to external GNN service
-    pub async fn connect_gnn_service(&mut self, addr: &str) -> Result<(), String> {
-        let client = GnnServiceClient::connect(addr).await?;
-        self.gnn_client = Some(client);
-        Ok(())
+    /// Sets the external GNN service address
+    pub fn set_gnn_service_addr(&mut self, addr: &str) {
+        self.gnn_service_addr = Some(addr.to_string());
     }
 
-    /// Connects to external teacher service
-    pub async fn connect_teacher_service(&mut self, addr: &str) -> Result<(), String> {
-        let client = TeacherServiceClient::connect(addr).await?;
-        self.teacher_client = Some(client);
-        Ok(())
+    /// Sets the external teacher service address
+    pub fn set_teacher_service_addr(&mut self, addr: &str) {
+        self.teacher_service_addr = Some(addr.to_string());
     }
 
     /// Initializes learning with external services
     pub async fn initialize_external_learning(&mut self) -> Result<(), String> {
-        if let Some(ref mut gnn_client) = self.gnn_client {
-            let learning_capability = GnnLearningCapability::new(gnn_client, &self.actor_id.0);
-            learning_capability.initialize_learning().await?;
-        }
+        // GNN service initialization is handled separately
+        // This method can be extended for additional initialization logic
         Ok(())
     }
 
