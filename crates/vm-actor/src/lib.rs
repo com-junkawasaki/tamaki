@@ -15,7 +15,7 @@ use tokio::sync::Mutex;
 use vm_source_chain::SourceChain;
 use vm_types::{
     ActorId, DnaFragment, Energy, Message, MessageBody, PhiMetric, PhiScore, StateChange,
-    ActorEncryptionKey, EncryptedData,
+    ActorEncryptionKey, EncryptedData, VmTime, BASE_LIFESPAN_IN_NANOS,
 };
 
 /// The core trait that defines an Autopoietic Actor.
@@ -89,6 +89,12 @@ pub trait AutopoieticActor: Send + Sync {
     /// as the source of truth for its state and actions.
     fn source_chain(&self) -> &SourceChain;
 
+    /// Returns the actor's age in nanoseconds.
+    fn age(&self) -> VmTime;
+
+    /// Returns the actor's total lifespan in nanoseconds.
+    fn lifespan(&self) -> VmTime;
+
     /// Returns the actor's encryption key.
     ///
     /// This key is used to encrypt/decrypt the actor's private data.
@@ -124,11 +130,18 @@ pub struct BaseActor {
     pub energy: Energy,
     pub actor_dna: Vec<DnaFragment>,
     pub encryption_key: ActorEncryptionKey,
+    pub birth_tick: VmTime,
+    pub lifespan_ticks: VmTime,
 }
 
 impl BaseActor {
     /// Creates a new BaseActor with the given DNA.
     pub fn new(actor_dna: Vec<DnaFragment>) -> Self {
+        let birth_time = VmTime(std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos());
+
         let genesis_payload = vm_types::EntryPayload::StateChangeEvent(StateChange {
             description: "genesis".to_string(),
             state_diff: serde_json::json!({
@@ -154,6 +167,8 @@ impl BaseActor {
             energy: Energy(1000), // Starting energy
             actor_dna,
             encryption_key,
+            birth_tick: birth_time,
+            lifespan_ticks: VmTime(BASE_LIFESPAN_IN_NANOS),
         }
     }
 
@@ -165,10 +180,10 @@ impl BaseActor {
         };
         self.source_chain.append_entry(
             vm_types::EntryPayload::StateChangeEvent(state_change),
-            std::time::SystemTime::now()
+            VmTime(std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
-                .as_secs(),
+                .as_nanos()),
         );
     }
 
@@ -176,10 +191,10 @@ impl BaseActor {
     pub fn record_message_sent(&mut self, message: &Message) {
         self.source_chain.append_entry(
             vm_types::EntryPayload::MessageSent(message.clone()),
-            std::time::SystemTime::now()
+            VmTime(std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
-                .as_secs(),
+                .as_nanos()),
         );
     }
 
@@ -187,10 +202,10 @@ impl BaseActor {
     pub fn record_message_received(&mut self, message: &Message) {
         self.source_chain.append_entry(
             vm_types::EntryPayload::MessageReceived(message.clone()),
-            std::time::SystemTime::now()
+            VmTime(std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
-                .as_secs(),
+                .as_nanos()),
         );
     }
 
@@ -247,10 +262,10 @@ impl BaseActor {
         };
         self.source_chain.append_entry(
             vm_types::EntryPayload::StateChangeEvent(state_change),
-            std::time::SystemTime::now()
+            VmTime(std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
-                .as_secs(),
+                .as_nanos()),
         );
     }
 }
@@ -272,7 +287,9 @@ macro_rules! impl_autopoietic_actor {
                 serde_json::json!({
                     "energy": self.base.energy.0,
                     "dna_fragments": self.base.actor_dna.len(),
-                    "source_chain_entries": self.base.source_chain.all_entries().len()
+                    "source_chain_entries": self.base.source_chain.all_entries().len(),
+                    "birth_tick": self.base.birth_tick.0,
+                    "lifespan_ticks": self.base.lifespan_ticks.0,
                 })
             }
 
@@ -303,6 +320,18 @@ macro_rules! impl_autopoietic_actor {
 
             fn source_chain(&self) -> &SourceChain {
                 &self.base.source_chain
+            }
+
+            fn age(&self) -> VmTime {
+                let now = VmTime(std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos());
+                VmTime(now.0.saturating_sub(self.base.birth_tick.0))
+            }
+
+            fn lifespan(&self) -> VmTime {
+                self.base.lifespan_ticks
             }
 
             fn encryption_key(&self) -> &ActorEncryptionKey {
@@ -439,6 +468,20 @@ mod tests {
         let evolved = actor.evolve_dna(PhiScore(0.8)).await;
         assert!(evolved);
         assert_eq!(actor.get_actor_dna().len(), original_dna_len + 1);
+    }
+
+    #[tokio::test]
+    async fn test_actor_age_and_lifespan() {
+        let actor = TestActor::new();
+        assert_eq!(actor.lifespan().0, BASE_LIFESPAN_IN_NANOS);
+        // Age is now dependent on real time, so we can only check for non-negativity
+        assert!(actor.age().0 >= 0);
+        
+        // Let's check if age increases over a small duration
+        let age1 = actor.age();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        let age2 = actor.age();
+        assert!(age2.0 > age1.0);
     }
 
     #[tokio::test]

@@ -14,7 +14,7 @@ use bs58;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use vm_types::{
-    ActorId, EntryId, EntryPayload, SourceChainEntry, StateChange, Message,
+    ActorId, EntryId, EntryPayload, SourceChainEntry, StateChange, Message, VmTime,
 };
 
 /// The source chain for a single actor.
@@ -39,7 +39,7 @@ impl SourceChain {
         let genesis_entry = SourceChainEntry {
             entry_id: calculate_genesis_entry_id(&genesis_payload),
             previous_entry_id: None,
-            timestamp: 0, // Genesis has timestamp 0
+            timestamp_ns: VmTime(0), // Genesis is at the dawn of time
             payload: genesis_payload,
         };
 
@@ -57,16 +57,16 @@ impl SourceChain {
     ///
     /// This is the only way to modify the chain. The new entry is linked
     /// to the previous entry via its hash.
-    pub fn append_entry(&mut self, payload: EntryPayload, timestamp: u64) {
+    pub fn append_entry(&mut self, payload: EntryPayload, timestamp_ns: VmTime) {
         let previous_entry = self.entries.last().unwrap();
         let previous_entry_id = previous_entry.entry_id.clone();
 
-        let entry_id = calculate_entry_id(&previous_entry_id, &payload, timestamp);
+        let entry_id = calculate_entry_id(&previous_entry_id, &payload, timestamp_ns);
 
         let new_entry = SourceChainEntry {
             entry_id: entry_id.clone(),
             previous_entry_id: Some(previous_entry_id),
-            timestamp,
+            timestamp_ns,
             payload,
         };
 
@@ -103,7 +103,7 @@ impl SourceChain {
                 if entry.previous_entry_id.is_some() {
                     return false; // Genesis should not have a previous entry
                 }
-                if entry.timestamp != 0 {
+                if entry.timestamp_ns.0 != 0 {
                     return false; // Genesis should have timestamp 0
                 }
                 let expected_id = calculate_genesis_entry_id(&entry.payload);
@@ -116,7 +116,7 @@ impl SourceChain {
                 let expected_id = calculate_entry_id(
                     &previous_entry.entry_id,
                     &entry.payload,
-                    entry.timestamp,
+                    entry.timestamp_ns,
                 );
                 if entry.entry_id != expected_id {
                     return false;
@@ -179,12 +179,12 @@ fn calculate_genesis_entry_id(payload: &EntryPayload) -> EntryId {
 fn calculate_entry_id(
     previous_entry_id: &EntryId,
     payload: &EntryPayload,
-    timestamp: u64,
+    timestamp_ns: VmTime,
 ) -> EntryId {
     let mut hasher = blake3::Hasher::new();
     hasher.update(previous_entry_id.0.as_bytes());
     hasher.update(&serde_json::to_vec(payload).unwrap());
-    hasher.update(&timestamp.to_le_bytes());
+    hasher.update(&timestamp_ns.0.to_le_bytes());
     let hash = hasher.finalize();
     EntryId(bs58::encode(hash.as_bytes()).into_string())
 }
@@ -228,7 +228,7 @@ mod tests {
             },
         };
 
-        chain.append_entry(EntryPayload::MessageSent(message), 12345);
+        chain.append_entry(EntryPayload::MessageSent(message), VmTime(123456789));
 
         assert_eq!(chain.entries.len(), 2);
         assert!(chain.verify_integrity());
@@ -250,14 +250,14 @@ mod tests {
                 description: "energy_update".to_string(),
                 state_diff: serde_json::json!({"energy": 90}),
             }),
-            1000,
+            VmTime(1000),
         );
 
         assert!(chain.verify_integrity());
 
         // Tamper with an entry (this would normally be prevented by immutability)
         if let Some(entry) = chain.entries.get_mut(1) {
-            entry.timestamp = 9999; // Change timestamp
+            entry.timestamp_ns = VmTime(9999); // Change timestamp
         }
 
         assert!(!chain.verify_integrity());

@@ -135,7 +135,7 @@ pub enum PhiMetric {
 pub struct SourceChainEntry {
     pub entry_id: EntryId,
     pub previous_entry_id: Option<EntryId>,
-    pub timestamp: u64, // A logical clock or vector clock might be better here eventually
+    pub timestamp_ns: VmTime, // Unix timestamp in nanoseconds
     pub payload: EntryPayload,
 }
 
@@ -149,6 +149,22 @@ pub enum EntryPayload {
     /// A record of a message received from another actor.
     MessageReceived(Message),
 }
+
+// --- Time and Lifespan ---
+
+/// Represents a point in time or a duration within the VM universe, measured in "ticks".
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
+pub struct VmTime(pub u128);
+
+/// The number of nanoseconds in one standard "day" within the VM.
+pub const NANOS_PER_DAY: u128 = 24 * 60 * 60 * 1_000_000_000;
+
+/// The base lifespan of an actor, set to 1205 days.
+pub const BASE_LIFESPAN_IN_DAYS: u128 = 1205;
+
+/// The base lifespan of an actor, converted to nanoseconds.
+pub const BASE_LIFESPAN_IN_NANOS: u128 = BASE_LIFESPAN_IN_DAYS * NANOS_PER_DAY;
+
 
 /// A message passed between actors.
 ///
