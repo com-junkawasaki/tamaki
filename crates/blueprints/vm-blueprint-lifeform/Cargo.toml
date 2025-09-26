@@ -1,7 +1,7 @@
 [package]
-name = "vm-information-life"
+name = "vm-blueprint-lifeform"
 version = "0.1.0"
-edition = "2024"
+edition = "2021"
 
 [dependencies]
 vm_types = { path = "../vm-types" }

@@ -1,5 +1,5 @@
 [package]
-name = "vm-gnn"
+name = "vm-blueprint-gnn-analyzer"
 version = "0.1.0"
 edition = "2021"
 

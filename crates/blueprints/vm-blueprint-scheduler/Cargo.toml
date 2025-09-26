@@ -1,5 +1,5 @@
 [package]
-name = "vm_scheduler"
+name = "vm-blueprint-scheduler"
 version = "0.1.0"
 edition = "2021"
 description = "DAG scheduling and memoization system for the Digital Computing System VM"

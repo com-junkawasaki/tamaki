@@ -1,5 +1,5 @@
 [package]
-name = "vm_hardware"
+name = "vm-blueprint-hardware"
 version = "0.1.0"
 edition = "2021"
 description = "Heterogeneous hardware tile simulation for the Digital Computing System VM"

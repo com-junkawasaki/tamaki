@@ -1,194 +1,123 @@
-//! Merkle DAG: vm.types
-//! This crate defines the core data structures used throughout the VM.
+//! # VM Types
+//!
+//! This crate defines the core data types that are shared across the entire
+//! Autopoietic VM ecosystem. These types form the fundamental vocabulary for
+//! actors, messages, and the laws of the digital universe.
 
-/// Represents a single instruction for the VonNeumannCore.
-/// For simplicity, we'll define a simple RISC-like instruction set.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum Instruction {
-    /// Load value from memory address into register.
-    Load { dest_reg: u8, addr: u64 },
-    /// Store value from register to memory address.
-    Store { src_reg: u8, addr: u64 },
-    /// Add two source registers into a destination register.
-    Add { dest_reg: u8, src1_reg: u8, src2_reg: u8 },
-    /// Subtract second source register from first into a destination register.
-    Sub { dest_reg: u8, src1_reg: u8, src2_reg: u8 },
-    /// Jump to a new instruction pointer if register is zero.
-    Jz { reg: u8, new_ip: u64 },
-    /// Halt execution.
-    Halt,
+use serde::{Deserialize, Serialize};
+
+// --- Foundational Identifiers ---
+
+/// A unique, content-addressable identifier for any actor in the VM.
+///
+/// This is typically the Blake3 hash of the actor's genesis source chain entry,
+/// ensuring that every actor has a deterministic and verifiable ID from its birth.
+/// It is represented as a Base58-encoded string for readability.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ActorId(pub String);
+
+/// A content-addressable identifier for a specific entry in an actor's source chain.
+///
+/// Calculated as `blake3(previous_entry_hash + current_entry_data)`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct EntryId(pub String);
+
+
+// --- Core Architectural Concepts ---
+
+/// Represents the amount of energy an actor possesses or a process consumes.
+///
+/// Energy is the fundamental resource in the VM, governed by the Meta-DNA's
+/// Law of Conservation of Energy. It is a discrete quantity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
+pub struct Energy(pub u64);
+
+/// Represents a fragment of an actor's mutable, genetic code.
+///
+/// The Actor-DNA is composed of these fragments, which define the actor's
+/// unique behaviors and strategies. They can be code, configuration strings,
+/// or any other data that the actor's runtime can interpret.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct DnaFragment(pub String);
+
+
+// --- Well-becoming Principle Types ---
+
+/// A composite score representing an actor's "Well-becoming" or health.
+///
+/// This score is calculated by a `PhiOracle` actor based on various metrics
+/// and is central to the evolutionary pressures within the VM.
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize, Deserialize, Default)]
+pub struct PhiScore(pub f64);
+
+/// The individual metrics that contribute to the overall PhiScore.
+///
+/// These are collected from actors and the environment to provide a holistic
+/// view of the system's health.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum PhiMetric {
+    Efficiency(f64),    // e.g., energy consumed per task
+    Resilience(f64),    // e.g., uptime or recovery speed
+    Synergy(f64),       // e.g., positive-sum outcomes from interactions
+    Evolvability(f64),  // e.g., rate of successful DNA modifications
+    Integrity(f64),     // e.g., adherence to Meta-DNA
 }
 
-/// A unique identifier for a task in the dataflow graph.
-pub type TaskId = u64;
+// --- Actor State and Communication ---
 
-/// Represents a single task in a Directed Acyclic Graph (DAG).
-#[derive(Debug, Clone)]
-pub struct Task {
-    pub id: TaskId,
-    /// The actual operation to be performed. This could be a sequence of instructions
-    /// or a more abstract operation.
-    pub operation: Vec<Instruction>,
-    /// A list of `TaskId`s that must be completed before this task can start.
-    pub dependencies: Vec<TaskId>,
-    /// Estimated execution time in arbitrary time units.
-    /// This is used for critical path analysis and scheduling.
-    pub estimated_execution_time: u64,
-    /// Characteristics of this task for hardware selection.
-    pub characteristics: TaskCharacteristics,
+/// An entry in an actor's personal, immutable history ledger.
+///
+/// The source chain is the actor's source of truth, defining its identity
+/// and state. Replaying these entries reconstructs the actor's current state.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceChainEntry {
+    pub entry_id: EntryId,
+    pub previous_entry_id: Option<EntryId>,
+    pub timestamp: u64, // A logical clock or vector clock might be better here eventually
+    pub payload: EntryPayload,
 }
 
-/// Represents a full Directed Acyclic Graph of tasks.
-#[derive(Debug, Clone)]
-pub struct Dag {
-    pub tasks: Vec<Task>,
+/// The specific content of a `SourceChainEntry`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EntryPayload {
+    /// An event that represents a change to the actor's internal state.
+    StateChangeEvent(StateChange),
+    /// A record of a message sent to another actor.
+    MessageSent(Message),
+    /// A record of a message received from another actor.
+    MessageReceived(Message),
 }
 
-impl Dag {
-    /// Get all task IDs in the DAG
-    pub fn get_all_task_ids(&self) -> Vec<TaskId> {
-        self.tasks.iter().map(|task| task.id).collect()
-    }
-
-    /// Get a task by its ID
-    pub fn get_task(&self, task_id: TaskId) -> Option<&Task> {
-        self.tasks.iter().find(|task| task.id == task_id)
-    }
-
-    /// Get a mutable reference to a task by its ID
-    pub fn get_task_mut(&mut self, task_id: TaskId) -> Option<&mut Task> {
-        self.tasks.iter_mut().find(|task| task.id == task_id)
-    }
+/// A message passed between actors.
+///
+/// Messages are the sole means of communication in the VM. They are immutable
+/// and recorded on the source chains of both the sender and the receiver.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Message {
+    pub from: ActorId,
+    pub to: ActorId,
+    pub body: MessageBody,
 }
 
-/// Represents a data packet for the virtual network.
-#[derive(Debug, Clone)]
-pub struct Packet {
-    pub source_tile_id: u32,
-    pub dest_tile_id: u32,
-    pub payload: Vec<u8>,
+/// The content or "intent" of a message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MessageBody {
+    /// A generic request to perform an action.
+    Request { action: String, params: Vec<u8> },
+    /// A response to a previous request.
+    Response { result: Result<Vec<u8>, String> },
+    /// A broadcast of information to any interested listeners.
+    Gossip(Vec<u8>),
+    /// A request for another actor's Actor-DNA for potential crossover/learning.
+    DnaExchangeRequest,
+    /// A response containing a fragment of the actor's DNA.
+    DnaExchangeResponse(DnaFragment),
 }
 
-/// Represents an I/O request from the VM to the host.
-#[derive(Debug, Clone)]
-pub enum IoRequest {
-    Read { path: String },
-    Write { path: String, data: Vec<u8> },
-}
-
-/// A hash key for memoization cache, computed from task content.
-pub type TaskHash = u64;
-
-/// Represents cached computation results for memoization.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CachedResult {
-    pub task_hash: TaskHash,
-    pub result_data: Vec<u8>,
-    pub timestamp: u64,
-}
-
-/// Async I/O interface for non-blocking operations
-pub trait IoInterface {
-    fn read_file_async(&self, path: String) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<u8>, String>> + Send + '_>>;
-    fn write_file_async(&self, path: String, data: Vec<u8>) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send + '_>>;
-    fn read_file_sync(&self, path: String) -> Result<Vec<u8>, String>;
-    fn write_file_sync(&self, path: String, data: Vec<u8>) -> Result<(), String>;
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_instruction_debug() {
-        let load = Instruction::Load { dest_reg: 1, addr: 100 };
-        assert!(format!("{:?}", load).contains("Load"));
-    }
-
-    #[test]
-    fn test_task_creation() {
-        let task = Task {
-            id: 42,
-            operation: vec![Instruction::Halt],
-            dependencies: vec![1, 2, 3],
-            estimated_execution_time: 100,
-            characteristics: TaskCharacteristics {
-                computation_type: ComputationType::GeneralPurpose,
-                data_size: 1024,
-                parallelism_factor: 1,
-                memory_intensity: 0.5,
-            },
-        };
-
-        assert_eq!(task.id, 42);
-        assert_eq!(task.operation.len(), 1);
-        assert_eq!(task.dependencies, vec![1, 2, 3]);
-        assert_eq!(task.estimated_execution_time, 100);
-        assert_eq!(task.characteristics.computation_type, ComputationType::GeneralPurpose);
-    }
-
-    #[test]
-    fn test_dag_creation() {
-        let task = Task {
-            id: 1,
-            operation: vec![Instruction::Halt],
-            dependencies: vec![],
-            estimated_execution_time: 50,
-            characteristics: TaskCharacteristics {
-                computation_type: ComputationType::GeneralPurpose,
-                data_size: 512,
-                parallelism_factor: 1,
-                memory_intensity: 0.3,
-            },
-        };
-
-        let dag = Dag { tasks: vec![task] };
-        assert_eq!(dag.tasks.len(), 1);
-        assert_eq!(dag.tasks[0].id, 1);
-    }
-}
-
-/// Types of computation that tasks can perform.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum ComputationType {
-    GeneralPurpose,     // General CPU workloads
-    HighlyParallel,     // GPU-like parallel processing
-    Reconfigurable,     // FPGA/CGRA adaptable logic
-    MemoryBound,        // PIM memory-intensive operations
-}
-
-/// Characteristics of a computational task for hardware selection.
-#[derive(Debug, Clone)]
-pub struct TaskCharacteristics {
-    pub computation_type: ComputationType,
-    pub data_size: usize,           // Size of data to process in bytes
-    pub parallelism_factor: u32,    // Degree of parallelism (1 = sequential, >1 = parallel)
-    pub memory_intensity: f32,      // 0.0 = compute-bound, 1.0 = memory-bound
-}
-
-/// Types of hardware tiles available in the system.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum HardwareTileType {
-    CPU,
-    GPU,
-    CgraFpga,
-    PIM,
-}
-
-/// Characteristics and capabilities of a hardware tile.
-#[derive(Debug, Clone)]
-pub struct HardwareCharacteristics {
-    pub tile_type: HardwareTileType,
-    pub compute_units: u32,         // Number of compute units
-    pub memory_bandwidth: u64,      // Memory bandwidth in bytes/sec
-    pub power_efficiency: f32,      // Power efficiency rating
-    pub current_load: f32,          // Current load (0.0 = idle, 1.0 = fully loaded)
-}
-
-/// Represents a hardware tile with its characteristics and state.
-#[derive(Debug, Clone)]
-pub struct HardwareTile {
-    pub id: u32,
-    pub characteristics: HardwareCharacteristics,
-    pub is_available: bool,
+/// Represents a modification of an actor's internal state.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StateChange {
+    pub description: String,
+    // Using serde_json::Value for flexibility, allowing for structured state.
+    pub state_diff: serde_json::Value,
 }
