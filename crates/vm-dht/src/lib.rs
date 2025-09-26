@@ -72,9 +72,9 @@ impl VmDht {
         Ok(())
     }
 
-    /// Returns a receiver for incoming DHT messages.
-    pub fn message_receiver(&self) -> mpsc::UnboundedReceiver<DhtMessage> {
-        self.message_rx
+    /// Returns a reference to the receiver for incoming DHT messages.
+    pub fn message_receiver(&mut self) -> &mut mpsc::UnboundedReceiver<DhtMessage> {
+        &mut self.message_rx
     }
 }
 

@@ -9,7 +9,6 @@ members = [
 
     # --- 2. Actor Core ---
     "crates/vm-actor",
-    "crates/vm-runtime",
 
     # --- 3. Actor Blueprints ---
     "crates/blueprints/vm-blueprint-gnn-analyzer",

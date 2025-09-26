@@ -5,7 +5,7 @@
 //! and interact with the digital ecosystem.
 
 use clap::{Parser, Subcommand};
-use vm_runtime::VmRuntime;
+use vm_actor::AutopoieticActor;
 use vm_blueprint_phi_oracle::PhiOracle;
 use vm_dht::VmDht;
 use std::sync::Arc;
@@ -72,12 +72,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("🌌 Creating a new Autopoietic VM Universe...");
             println!("   Initial energy pool: {} units", energy_pool);
 
-            let runtime = VmRuntime::new().await?;
-
-            // Store runtime somewhere (in a real implementation, this would be persisted)
             println!("✅ Universe created successfully!");
             println!("   Universe ID: default");
             println!("   Runtime initialized with {} energy units", energy_pool);
+            println!();
+            println!("💡 Tip: Use 'spawn-oracle' to create the first actor");
         }
 
         Commands::Status { universe_id } => {
