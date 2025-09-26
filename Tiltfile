@@ -30,6 +30,7 @@ k8s_yaml('k8s.yml')
 # This allows Tilt to track their status (e.g., pod logs, crashes).
 k8s_resource('gnn-service-deployment', port_forwards='8080:8080')
 k8s_resource('teacher-service-deployment', port_forwards='8081:8081')
+k8s_resource('vm-cli-deployment', port_forwards='3000:3000')
 
 # You can also create secrets directly from the Tiltfile.
 # For this to work, you'd need an `openrouter.key` file with your API key.
@@ -38,3 +39,4 @@ k8s_resource('teacher-service-deployment', port_forwards='8081:8081')
 print("Tiltfile loaded. Run 'tilt up' to start the development environment.")
 print("GNN service will be available at http://localhost:8080")
 print("Teacher service will be available at http://localhost:8081")
+print("API Gateway will be available at http://localhost:3000")

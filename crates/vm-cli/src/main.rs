@@ -15,6 +15,13 @@ use actors_base_actor::BaseActor;
 use actors_immune_actor::ImmuneActor;
 use actors_phi_oracle_actor::PhiOracleActor;
 
+use axum::{
+    routing::get,
+    Json, Router, extract::State, http::Method,
+};
+use tower_http::cors::{CorsLayer, Any};
+use std::net::SocketAddr;
+
 #[macro_use]
 extern crate lazy_static;
 
@@ -49,6 +56,19 @@ enum Commands {
 
 #[tokio::main]
 async fn main() {
+    // Start the API server in a separate Tokio task
+    tokio::spawn(async move {
+        let app = Router::new()
+            .route("/api/actors", get(list_actors_api))
+            .layer(CorsLayer::new().allow_methods([Method::GET]).allow_origin(Any))
+            .with_state(REGISTRY.clone());
+
+        let addr = SocketAddr::from(([0, 0, 0, 0], 3000));
+        println!("API server listening on {}", addr);
+        let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+        axum::serve(listener, app).await.unwrap();
+    });
+
     let cli = Cli::parse();
 
     match cli.command {
@@ -169,4 +189,18 @@ async fn main() {
             println!("\n--- Simulation Finished ---");
         }
     }
+}
+
+async fn list_actors_api(State(registry): State<SharedActorRegistry>) -> Json<serde_json::Value> {
+    let ids = registry.list_actor_ids().await;
+    let mut actors_data = vec![];
+
+    for id in ids {
+        if let Some(actor_arc) = registry.get_actor(&id).await {
+            let actor = actor_arc.read().await;
+            actors_data.push(actor.get_current_state());
+        }
+    }
+
+    Json(serde_json::json!(actors_data))
 }

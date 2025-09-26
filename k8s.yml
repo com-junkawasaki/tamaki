@@ -69,3 +69,42 @@ spec:
             secretKeyRef:
               name: openrouter-secret
               key: api_key
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+spec:
+  selector:
+    app: vm-cli
+  ports:
+    - protocol: TCP
+      port: 3000
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vm-cli-deployment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vm-cli
+  template:
+    metadata:
+      labels:
+        app: vm-cli
+    spec:
+      containers:
+      - name: vm-cli
+        image: tamaki-app
+        # Run the simulation, which also starts the API server
+        command: ["vm-cli", "start-simulation", "10", "3600"]
+        ports:
+        - containerPort: 3000
+        env:
+        - name: GNN_SERVICE_ADDR
+          value: "gnn-service:8080"
+        - name: TEACHER_SERVICE_ADDR
+          value: "teacher-service:8081"

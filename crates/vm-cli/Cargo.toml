@@ -21,3 +21,13 @@ clap = { version = "4.0", features = ["derive"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 anyhow = "1.0"
+
+lazy_static = "1.4.0"
+actors-core = { path = "../actors/core" }
+actors-interfaces = { path = "../actors/interfaces" }
+actors-base-actor = { path = "../actors/implementations/base_actor" }
+actors-immune-actor = { path = "../actors/implementations/immune_actor" }
+actors-phi-oracle-actor = { path = "../actors/implementations/phi_oracle_actor" }
+
+axum = "0.7"
+tower-http = { version = "0.5.0", features = ["cors"] }
