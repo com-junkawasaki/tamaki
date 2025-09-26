@@ -63,8 +63,9 @@ pub trait StateProvider {
 /// Single Responsibility: DNA evolution logic
 #[async_trait]
 pub trait DnaEvolver {
-    /// Evolves the actor's DNA based on performance feedback
-    fn evolve_dna<'a>(&'a mut self, current_score: WellBecomingScore) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>>;
+    /// Attempts to evolve the actor's DNA based on experience and Φ feedback.
+    /// Returns a list of messages to be sent, e.g., gossip about the evolution.
+    fn evolve_dna<'a>(&'a mut self, current_score: WellBecomingScore) -> Pin<Box<dyn Future<Output = Vec<Message>> + Send + 'a>>;
 }
 
 /// Resource management interface.

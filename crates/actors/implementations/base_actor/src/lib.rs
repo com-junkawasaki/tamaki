@@ -158,23 +158,32 @@ impl MessageHandler for BaseActor {
                 MessageBody::Request { action, params } => {
                     self.handle_request(&message.from, action, params).await
                 }
-                MessageBody::Response { result } => {
+                MessageBody::Response { result: _ } => {
                     // Handle responses from other actors
-                    vec![MessageProcessor::create_response(
-                        &self.actor_id,
-                        &message.from,
-                        Ok(b"Response acknowledged".to_vec())
-                    )]
+                    println!("Actor {} received response from {}", self.actor_id, message.from);
+                    vec![] // Typically no response to a response
                 }
-                MessageBody::Gossip(_) |
-                MessageBody::DnaExchangeRequest |
-                MessageBody::DnaExchangeResponse(_) => {
-                    // Placeholder for gossip and DNA exchange - not implemented yet
-                    vec![MessageProcessor::create_response(
-                        &self.actor_id,
-                        &message.from,
-                        Ok(b"Message type not implemented".to_vec())
-                    )]
+                MessageBody::Gossip(payload) => {
+                    // Handle gossip message
+                    println!("Actor {} received gossip from originator {}", self.actor_id, payload.originator);
+                    // Here, an actor could store this info or decide to propagate it.
+                    vec![]
+                }
+                MessageBody::DnaExchangeRequest => {
+                    // Respond with a portion of our DNA
+                    println!("Actor {} received DNA exchange request from {}", self.actor_id, message.from);
+                    vec![Message {
+                        from: self.actor_id.clone(),
+                        to: message.from.clone(),
+                        body: MessageBody::DnaExchangeResponse(self.get_actor_dna()),
+                        timestamp: VmTime::now(),
+                    }]
+                }
+                MessageBody::DnaExchangeResponse(fragments) => {
+                    // Handle received DNA fragments
+                    println!("Actor {} received {} DNA fragments from {}", self.actor_id, fragments.len(), message.from);
+                    // Here, an actor could try to integrate the new DNA.
+                    vec![]
                 }
             }
         })
@@ -205,52 +214,56 @@ impl StateProvider for BaseActor {
 // DnaEvolver implementation
 #[async_trait]
 impl DnaEvolver for BaseActor {
-    fn evolve_dna<'a>(&'a mut self, current_score: WellBecomingScore) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn evolve_dna<'a>(&'a mut self, current_score: WellBecomingScore) -> Pin<Box<dyn Future<Output = Vec<Message>> + Send + 'a>> {
         Box::pin(async move {
             let mut evolved = false;
+            let mut outgoing_messages = Vec::new();
+
+            // Determine GNN service address from environment or fallback to default k8s service name
+            let gnn_addr_str = self.gnn_service_addr.clone().unwrap_or_else(|| {
+                std::env::var("GNN_SERVICE_ADDR").unwrap_or_else(|_| "gnn-service:8080".to_string())
+            });
 
             // Integrate with GNN service for learning
-            if let Some(ref gnn_addr) = self.gnn_service_addr.clone() {
-                if let Ok(mut gnn_client) = GnnServiceClient::connect(&gnn_addr).await {
-                    // Generate teacher data for learning
-                    let pih_clone = self.pih.clone();
-                    match self.generate_teacher_data(&pih_clone, current_score.0 as f32).await {
-                        Ok(teacher_data) => {
-                            // Send to GNN service for training
-                            let train_msg = GnnServiceMessage::GenerateTeacherData {
-                                actor_id: self.actor_id.clone(),
-                                pih: self.pih.clone(),
-                                current_phi: current_score.0 as f32,
-                            };
+            if let Ok(mut gnn_client) = GnnServiceClient::connect(&gnn_addr_str).await {
+                // Generate teacher data for learning
+                let pih_clone = self.pih.clone(); // Clone PIH to avoid borrow conflicts
+                match self.generate_teacher_data(&pih_clone, current_score.0 as f32).await {
+                    Ok(teacher_data) => {
+                        // Send to GNN service for training
+                        let train_msg = GnnServiceMessage::GenerateTeacherData {
+                            actor_id: self.actor_id.clone(),
+                            pih: self.pih.clone(),
+                            current_phi: current_score.0 as f32,
+                        };
 
-                            if let Ok(GnnServiceResponse::TeacherDataGenerated { teacher_data: Some(td), .. }) =
-                                gnn_client.send_message(&self.actor_id.0, &train_msg).await {
+                        if let Ok(GnnServiceResponse::TeacherDataGenerated { teacher_data: Some(td), .. }) =
+                            gnn_client.send_message(&self.actor_id.0, &train_msg).await {
 
-                                // Learn from teacher data
-                                let _ = self.learn_from_teacher(&td).await;
+                            // Learn from teacher data
+                            let _ = self.learn_from_teacher(&td).await;
 
-                                // Predict Φ improvement
-                                if let Some(phi_improvement) = self.predict_phi_improvement() {
-                                    if phi_improvement > 0.05 { // Significant improvement potential
-                                        // Apply DPO rewriting
-                                        let mut pih_copy = self.pih.clone();
-                                        if let Ok(applied_rules) = self.apply_dpo_rewriting(&mut pih_copy, phi_improvement).await {
-                                            if !applied_rules.is_empty() {
-                                                self.pih = pih_copy;
-                                                println!("Actor {}: Applied DPO rules: {:?}", self.actor_id, applied_rules);
-                                                evolved = true;
-                                            }
+                            // Predict Φ improvement
+                            if let Some(phi_improvement) = self.predict_phi_improvement() {
+                                if phi_improvement > 0.05 { // Significant improvement potential
+                                    // Apply DPO rewriting
+                                    let mut pih_copy = self.pih.clone();
+                                    if let Ok(applied_rules) = self.apply_dpo_rewriting(&mut pih_copy, phi_improvement).await {
+                                        if !applied_rules.is_empty() {
+                                            self.pih = pih_copy;
+                                            println!("Actor {}: Applied DPO rules: {:?}", self.actor_id, applied_rules);
+                                            evolved = true;
                                         }
                                     }
                                 }
                             }
                         }
-                        Err(e) => eprintln!("Teacher data generation failed: {}", e),
                     }
+                    Err(e) => eprintln!("Teacher data generation failed: {}", e),
                 }
             }
 
-            // Fallback to basic evolution if no GNN service available
+            // Fallback to basic evolution if no GNN service available or no DPO applied
             if !evolved && current_score.0 < 0.5 {
                 self.dna.push(DnaFragment("adaptation:improved_response".to_string()));
                 self.record_state_change(
@@ -263,7 +276,26 @@ impl DnaEvolver for BaseActor {
                 evolved = true;
             }
 
-            evolved
+            if evolved {
+                // If evolution occurred, create a gossip message to inform other actors.
+                let gossip_payload = vm_types::GossipPayload {
+                    originator: self.actor_id.clone(),
+                    pih_summary: format!("PIH now has {} nodes after evolution.", self.pih.nodes.len()),
+                    well_becoming_score: self.calculate_phi(),
+                    ttl: 3, // Time-to-live for the gossip message
+                };
+                
+                // Note: The recipient 'ActorId::broadcast()' is a conceptual placeholder.
+                // The actual broadcast mechanism will be handled by the runtime.
+                outgoing_messages.push(Message {
+                    from: self.actor_id.clone(),
+                    to: ActorId("broadcast".to_string()), // Placeholder for broadcast
+                    body: MessageBody::Gossip(gossip_payload),
+                    timestamp: VmTime::now(),
+                });
+            }
+
+            outgoing_messages
         })
     }
 }

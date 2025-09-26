@@ -5,16 +5,26 @@
 //! and interact with the digital ecosystem.
 
 use clap::{Parser, Subcommand};
-use vm_runtime::VmRuntime;
-use vm_types::DnaFragment;
 use std::sync::Arc;
-use tokio::sync::Mutex;
+use tokio::sync::RwLock;
 
-// Global VM runtime instance
-static VM_RUNTIME: Mutex<Option<Arc<VmRuntime>>> = Mutex::const_new(None);
+// Use the new actor crates
+use actors_core::{ActorRegistryImpl, SharedActorRegistry, ActorConfig};
+use actors_interfaces::AutopoieticActor;
+use actors_base_actor::BaseActor;
+use actors_immune_actor::ImmuneActor;
+use actors_phi_oracle_actor::PhiOracleActor;
+
+#[macro_use]
+extern crate lazy_static;
+
+lazy_static! {
+    static ref REGISTRY: SharedActorRegistry = Arc::new(ActorRegistryImpl::new());
+}
 
 #[derive(Parser)]
-#[command(author, version, about, long_about = None)]
+#[command(name = "vm-cli")]
+#[command(about = "CLI for interacting with the Actor VM", long_about = None)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -22,242 +32,141 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Create a new VM universe
-    CreateUniverse {
-        /// Initial energy pool size
-        #[arg(short, long, default_value = "1000000000")]
-        energy_pool: u64,
+    SpawnImmune,
+    SpawnOracle,
+    SpawnBase {
+        count: Option<usize>,
     },
-    /// Show the current state of the universe
-    Status {
-        /// Universe ID (if multiple universes exist)
-        #[arg(short, long, default_value = "default")]
-        universe_id: String,
-    },
-    /// Spawn a new PhiOracle actor
-    SpawnOracle {
-        /// Universe ID
-        #[arg(short, long, default_value = "default")]
-        universe_id: String,
-    },
-    /// Spawn a new InformationLifeForm actor
-    SpawnLifeForm {
-        /// Universe ID
-        #[arg(short, long, default_value = "default")]
-        universe_id: String,
-    },
-    /// Query the universe's Well-becoming (Φ) score
-    QueryPhi {
-        /// Universe ID
-        #[arg(short, long, default_value = "default")]
-        universe_id: String,
-    },
-    /// List all active actors
-    ListActors {
-        /// Universe ID
-        #[arg(short, long, default_value = "default")]
-        universe_id: String,
-    },
-    /// Send a message to an actor
-    SendMessage {
-        /// Universe ID
-        #[arg(short, long, default_value = "default")]
-        universe_id: String,
-        /// Actor ID to send message to
-        #[arg(short, long)]
+    ListActors,
+    QueryState {
         actor_id: String,
-        /// Message content
-        #[arg(short, long)]
-        message: String,
+    },
+    StartSimulation {
+        num_actors: usize,
+        duration_secs: u64,
     },
 }
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::CreateUniverse { energy_pool } => {
-            println!("🌌 Creating a new Autopoietic VM Universe...");
-            println!("   Initial energy pool: {} units", energy_pool);
-
-            // Create actual VM runtime
-            match VmRuntime::new().await {
-                Ok(vm) => {
-                    let vm_arc = Arc::new(vm);
-                    let mut global_vm = VM_RUNTIME.lock().await;
-                    *global_vm = Some(vm_arc);
-
-                    println!("✅ Universe created successfully!");
-                    println!("   Universe ID: default");
-                    println!("   Runtime initialized with {} energy units", energy_pool);
-                    println!();
-                    println!("💡 Tip: Use 'spawn-oracle' to create the first actor");
-                }
-                Err(e) => {
-                    println!("❌ Failed to create VM runtime: {:?}", e);
-                }
+        Commands::SpawnImmune => {
+            let actor = ImmuneActor::new(Default::default()).unwrap();
+            println!("Spawning Immune Actor with ID: {}", actor.actor_id());
+            REGISTRY.register_actor(Box::new(actor)).await.unwrap();
+        }
+        Commands::SpawnOracle => {
+            let actor = PhiOracleActor::new(Default::default()).unwrap();
+            println!("Spawning PhiOracle Actor with ID: {}", actor.actor_id());
+            REGISTRY.register_actor(Box::new(actor)).await.unwrap();
+        }
+        Commands::SpawnBase { count } => {
+            let num_to_spawn = count.unwrap_or(1);
+            for _ in 0..num_to_spawn {
+                let actor = BaseActor::new(vec![], Default::default()).unwrap();
+                println!("Spawning Base Actor with ID: {}", actor.actor_id());
+                REGISTRY.register_actor(Box::new(actor)).await.unwrap();
             }
         }
-
-        Commands::Status { universe_id } => {
-            println!("🌍 Universe Status: {}", universe_id);
-            println!("   Status: 🟢 Active");
-            println!("   Current tick: {}", std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos());
-            println!("   Active actors: 0 (PhiOracle not yet spawned)");
-            println!("   Global energy pool: 1,000,000,000 units");
-            println!("   Universe Φ: 0.0 (no actors)");
+        Commands::ListActors => {
+            let ids = REGISTRY.list_actor_ids().await;
+            println!("Registered Actors ({}):", ids.len());
+            for id in ids {
+                println!("- {}", id);
+            }
         }
+        Commands::QueryState { actor_id } => {
+            let actor_id = actors_interfaces::ActorId(actor_id);
+            if let Some(actor_arc) = REGISTRY.get_actor(&actor_id).await {
+                let actor = actor_arc.read().await;
+                let state = actor.get_current_state();
+                println!("{}", serde_json::to_string_pretty(&state).unwrap());
+            } else {
+                println!("Actor not found.");
+            }
+        }
+        Commands::StartSimulation { num_actors, duration_secs } => {
+            println!("Starting simulation with {} actors for {} seconds...", num_actors, duration_secs);
+            
+            // Spawn initial actors
+            for _ in 0..num_actors {
+                let mut actor = BaseActor::new(vec![], Default::default()).unwrap();
+                actor.set_gnn_service_addr("gnn-service:8080");
+                actor.set_teacher_service_addr("teacher-service:8081");
+                println!("Spawning Base Actor with ID: {}", actor.actor_id());
+                REGISTRY.register_actor(Box::new(actor)).await.unwrap();
+            }
 
-        Commands::SpawnOracle { universe_id } => {
-            println!("🧠 Spawning PhiOracle actor...");
+            let start_time = std::time::Instant::now();
+            while start_time.elapsed().as_secs() < duration_secs {
+                println!("\n--- Simulation Tick ---");
+                let actor_ids = REGISTRY.list_actor_ids().await;
+                let mut all_outgoing_messages = Vec::new();
+                let mut oracle_id = None;
 
-            let vm = VM_RUNTIME.try_lock();
-            match vm {
-                Ok(vm_guard) => {
-                    if let Some(vm) = vm_guard.as_ref() {
-                        // Create actor DNA
-                        let dna = vec![
-                            DnaFragment("universe_monitoring".to_string()),
-                            DnaFragment("phi_calculation".to_string()),
-                            DnaFragment("well_becoming_optimization".to_string()),
-                        ];
+                // Identify the oracle and let other actors evolve
+                for actor_id in &actor_ids {
+                    if let Some(actor_arc) = REGISTRY.get_actor(actor_id).await {
+                        let actor_state = actor_arc.read().await;
+                        // A bit of a hack to identify the oracle. Proper type info would be better.
+                        if actor_state.get_actor_dna().iter().any(|d| d.0 == "phi_oracle_dna") {
+                           oracle_id = Some(actor_id.clone());
+                           continue; // Oracle evolves after monitoring
+                        }
+                        drop(actor_state);
 
-                        match vm.create_actor::<vm_blueprint_phi_oracle::PhiOracle>(dna).await {
-                            Ok(actor_id) => {
-                                println!("✅ PhiOracle spawned successfully!");
-                                println!("   Actor ID: {}", actor_id.0);
-                                println!("   Role: Universe consciousness and Well-being monitoring");
-                                println!("   Current Φ: {:.3}", 0.800); // Placeholder
-                            }
-                            Err(e) => {
-                                println!("❌ Failed to spawn actor: {:?}", e);
+                        let mut actor = actor_arc.write().await;
+                        let score = actor.calculate_well_becoming_score();
+                        let outgoing = actor.evolve_dna(score).await;
+                        if !outgoing.is_empty() {
+                           println!("Actor {} produced {} outgoing messages.", actor_id, outgoing.len());
+                        }
+                        all_outgoing_messages.extend(outgoing);
+                    }
+                }
+
+                // If an oracle exists, have it perform its monitoring cycle
+                if let Some(id) = oracle_id {
+                    if let Some(oracle_arc) = REGISTRY.get_actor(&id).await {
+                       // We need to downcast the actor to call the specific method.
+                       // This is complex. For now, we'll simulate this by having the oracle evolve,
+                       // which should trigger its own gossip.
+                       // A proper solution would involve message-based requests or trait objects with downcasting.
+                       
+                       // Let's find the oracle and have it evolve, which now generates gossip
+                       println!("Oracle {} is performing its monitoring cycle.", id);
+                       let mut oracle = oracle_arc.write().await;
+                       let score = oracle.calculate_well_becoming_score();
+                       let oracle_messages = oracle.evolve_dna(score).await;
+                       all_outgoing_messages.extend(oracle_messages);
+                    }
+                }
+
+                // Route all generated messages
+                for message in all_outgoing_messages {
+                    if message.to.0 == "broadcast" {
+                        // Broadcast to all other actors
+                        for recipient_id in &actor_ids {
+                            if recipient_id != &message.from {
+                                if let Some(recipient_arc) = REGISTRY.get_actor(recipient_id).await {
+                                    let mut recipient = recipient_arc.write().await;
+                                    recipient.handle_message(message.clone()).await;
+                                }
                             }
                         }
                     } else {
-                        println!("❌ No VM runtime available. Create a universe first with 'create-universe'");
-                    }
-                }
-                Err(_) => {
-                    println!("❌ Failed to lock VM runtime");
-                }
-            }
-        }
-
-        Commands::SpawnLifeForm { universe_id } => {
-            println!("🧬 Spawning InformationLifeForm actor...");
-
-            let vm = VM_RUNTIME.try_lock();
-            match vm {
-                Ok(vm_guard) => {
-                    if let Some(vm) = vm_guard.as_ref() {
-                        match vm.create_actor::<vm_blueprint_lifeform::InformationLifeForm>(vec![]).await {
-                            Ok(actor_id) => {
-                                println!("✅ InformationLifeForm spawned successfully!");
-                                println!("   Actor ID: {}", actor_id.0);
-                                println!("   Role: Autonomous information life form");
-                                println!("   Characteristics: Self-evolving, Well-becoming optimized");
-                                println!("   DNA fragments: 3 (life-oriented)");
-                            }
-                            Err(e) => {
-                                println!("❌ Failed to spawn life form: {:?}", e);
-                            }
+                        // Direct message
+                        if let Some(recipient_arc) = REGISTRY.get_actor(&message.to).await {
+                            let mut recipient = recipient_arc.write().await;
+                            recipient.handle_message(message).await;
                         }
-                    } else {
-                        println!("❌ No VM runtime available. Create a universe first with 'create-universe'");
                     }
                 }
-                Err(_) => {
-                    println!("❌ Failed to lock VM runtime");
-                }
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
             }
-        }
-
-        Commands::QueryPhi { universe_id } => {
-            println!("🔮 Querying Universe Φ...");
-
-            let vm = VM_RUNTIME.try_lock();
-            match vm {
-                Ok(vm_guard) => {
-                    if let Some(vm) = vm_guard.as_ref() {
-                        // In a real implementation, we would query all actors for their Φ
-                        // For now, we'll simulate a universe Φ based on actor count
-                        let actors = vm.actors.read().await;
-                        let actor_count = actors.len();
-
-                        // Simulate universe Φ based on actor count and activity
-                        let universe_phi = if actor_count > 0 {
-                            0.8 // With actors, universe has good Φ
-        } else {
-                            0.0 // No actors, universe is dormant
-                        };
-
-                        println!("✅ Universe Φ: {:.6}", universe_phi);
-                        println!("   Interpretation:");
-                        if universe_phi > 0.8 {
-                            println!("   🌟 Excellent - The universe is thriving!");
-                        } else if universe_phi > 0.6 {
-                            println!("   ✅ Good - The universe is healthy");
-                        } else if universe_phi > 0.4 {
-                            println!("   ⚠️  Fair - Room for improvement");
-                        } else {
-                            println!("   🔴 Poor - The universe needs attention");
-                        }
-                        println!("   Active actors: {}", actor_count);
-                    } else {
-                        println!("❌ No VM runtime available. Create a universe first with 'create-universe'");
-                    }
-                }
-                Err(_) => {
-                    println!("❌ Failed to lock VM runtime");
-                }
-            }
-        }
-
-        Commands::ListActors { universe_id } => {
-            println!("👥 Active Actors in Universe '{}':", universe_id);
-
-            let vm = VM_RUNTIME.try_lock();
-            match vm {
-                Ok(vm_guard) => {
-                    if let Some(vm) = vm_guard.as_ref() {
-                        let actors = vm.actors.read().await;
-                        let actor_count = actors.len();
-
-                        if actor_count == 0 {
-                            println!("   (No actors currently active - spawn PhiOracle to begin)");
-                        } else {
-                            println!("   Active actors: {}", actor_count);
-                            for (actor_id, actor) in actors.iter() {
-                                let age = actor.age();
-                                let phi = actor.calculate_phi();
-                                let energy = actor.get_energy();
-
-                                println!("   • Actor {}: Φ={:.3}, Age={} ticks, Energy={}",
-                                    actor_id.0, phi.0, age.0, energy.0);
-                            }
-                        }
-                        println!();
-                        println!("💡 Tip: Use 'spawn-oracle' to create the first actor");
-                    } else {
-                        println!("❌ No VM runtime available. Create a universe first with 'create-universe'");
-                    }
-                }
-                Err(_) => {
-                    println!("❌ Failed to lock VM runtime");
-                }
-            }
-        }
-
-        Commands::SendMessage { universe_id, actor_id, message } => {
-            println!("📤 Sending message to actor '{}'...", actor_id);
-            println!("   Message: {}", message);
-            println!("   (This feature is not yet implemented)");
+            println!("\n--- Simulation Finished ---");
         }
     }
-
-    Ok(())
 }

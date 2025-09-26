@@ -12,7 +12,7 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use vm_types::{
     ActorId, Message, MessageBody, WellBecomingScore, DnaFragment, Gen,
-    VmTime, EncryptedData
+    VmTime, EncryptedData, GossipPayload
 };
 use vm_source_chain::SourceChain;
 use actors_interfaces::*;
@@ -120,6 +120,8 @@ pub struct PhiOracleActor {
     actor_scores: Arc<RwLock<HashMap<ActorId, WellBecomingScore>>>,
     /// Last global calculation timestamp
     last_calculation: VmTime,
+    /// Global actor metrics collected from other actors
+    global_actor_metrics: RwLock<HashMap<ActorId, GossipPayload>>,
 }
 
 impl PhiOracleActor {
@@ -134,6 +136,7 @@ impl PhiOracleActor {
             global_metrics: Arc::new(RwLock::new(GlobalPhiMetrics::new())),
             actor_scores: Arc::new(RwLock::new(HashMap::new())),
             last_calculation: now,
+            global_actor_metrics: RwLock::new(HashMap::new()),
         })
     }
 
@@ -259,11 +262,18 @@ impl ChainProvider for PhiOracleActor {
 
 // Enhanced implementations for oracle-specific behavior
 
+#[async_trait]
 impl MessageHandler for PhiOracleActor {
     fn handle_message<'a>(&'a mut self, message: Message) -> Pin<Box<dyn Future<Output = Vec<Message>> + Send + 'a>> {
         Box::pin(async move {
             // Handle oracle-specific messages first
             match &message.body {
+                MessageBody::Gossip(payload) => {
+                    println!("PhiOracle received gossip from {}", payload.originator);
+                    let mut metrics = self.global_actor_metrics.write().await;
+                    metrics.insert(payload.originator.clone(), payload.clone());
+                    return vec![]; // End processing here for gossip
+                }
                 MessageBody::Request { action, params } => {
                     match action.as_str() {
                         "get_global_phi" => {
@@ -287,6 +297,7 @@ impl MessageHandler for PhiOracleActor {
     }
 }
 
+#[async_trait]
 impl DnaEvolver for PhiOracleActor {
     fn evolve_dna<'a>(&'a mut self, current_score: WellBecomingScore) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
@@ -481,8 +492,37 @@ impl PhiOracleActor {
         recommendations
     }
 
-    /// Performs periodic monitoring (called by external scheduler)
-    pub async fn perform_monitoring_cycle(&mut self) -> Vec<Message> {
-        self.perform_global_calculation().await
+    /// Calculates the universe's overall WellBecoming score based on collected metrics.
+    pub async fn calculate_universe_phi(&self) -> WellBecomingScore {
+        let metrics = self.global_actor_metrics.read().await;
+        if metrics.is_empty() {
+            return WellBecomingScore(0.0);
+        }
+
+        let scores: Vec<f64> = metrics.values().map(|p| p.well_becoming_score.0).collect();
+        let average_score = scores.iter().sum::<f64>() / scores.len() as f64;
+
+        // More complex calculation could go here (e.g., factoring in variance, activity, etc.)
+        WellBecomingScore(average_score)
+    }
+
+    /// Performs a monitoring cycle: calculates universe phi and gossips about it.
+    pub async fn perform_monitoring_cycle(&self) -> Vec<Message> {
+        let universe_phi = self.calculate_universe_phi().await;
+        println!("PhiOracle calculated Universe Φ: {}", universe_phi.0);
+
+        let gossip_payload = vm_types::GossipPayload {
+            originator: self.actor_id().clone(),
+            pih_summary: format!("Universe Phi Update. Current value: {:.4}", universe_phi.0),
+            well_becoming_score: universe_phi,
+            ttl: 1, // Only direct neighbors
+        };
+
+        vec![Message {
+            from: self.actor_id().clone(),
+            to: ActorId("broadcast".to_string()),
+            body: MessageBody::Gossip(gossip_payload),
+            timestamp: VmTime::now(),
+        }]
     }
 }

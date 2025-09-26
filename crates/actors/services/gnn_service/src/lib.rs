@@ -166,7 +166,7 @@ impl CandleGnnTrainer {
                                     Err(_) => 0.5, // Default fallback
                                 }
                             }
-                            Err(_) => 0.5, // Default fallback
+                            Err(_) => 0.5, // Default fallback on inference error
                         }
                     }
                     Err(_) => 0.5, // Default fallback on inference error
@@ -503,8 +503,9 @@ pub struct GnnServiceClient {
 impl GnnServiceClient {
     /// Creates a new client connected to a GNN service process
     pub async fn connect(addr: &str) -> Result<Self, String> {
-        let stream = tokio::net::TcpStream::connect(addr).await
-            .map_err(|e| format!("Failed to connect to GNN service: {}", e))?;
+        let stream = tokio::net::TcpStream::connect(addr)
+            .await
+            .map_err(|e| format!("Failed to connect to GNN service at {}: {}", addr, e))?;
 
         Ok(Self { stream })
     }
@@ -957,12 +958,17 @@ fn create_deduplication_rule() -> DpoRule {
 
 /// Starts the GNN service
 pub async fn start_gnn_service() -> Result<(), String> {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await
-        .map_err(|e| format!("Failed to bind GNN service: {}", e))?;
+    // Default to listening on 0.0.0.0 to be accessible from other containers
+    let host = std::env::var("GNN_SERVICE_HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
+    let port = std::env::var("GNN_SERVICE_PORT").unwrap_or_else(|_| "8080".to_string());
+    let addr = format!("{}:{}", host, port);
+
+    let listener = tokio::net::TcpListener::bind(&addr).await
+        .map_err(|e| format!("Failed to bind GNN service on {}: {}", addr, e))?;
 
     let service = Arc::new(GnnService::new());
 
-    println!("GNN service listening on 127.0.0.1:8080");
+    println!("GNN service listening on {}", &addr);
 
     tokio::spawn(async move {
         loop {

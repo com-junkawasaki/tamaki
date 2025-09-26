@@ -322,9 +322,9 @@ pub struct TeacherServiceClient {
 impl TeacherServiceClient {
     /// Creates a new client connected to a teacher service process
     pub async fn connect(addr: &str) -> Result<Self, String> {
-        let stream = tokio::net::TcpStream::connect(addr).await
-            .map_err(|e| format!("Failed to connect to teacher service: {}", e))?;
-
+        let stream = tokio::net::TcpStream::connect(addr)
+            .await
+            .map_err(|e| format!("Failed to connect to Teacher service at {}: {}", addr, e))?;
         Ok(Self { stream })
     }
 
@@ -510,12 +510,17 @@ impl LearningCapability for TeacherServiceLearningCapability {
 
 /// Starts the teacher service
 pub async fn start_teacher_service() -> Result<(), String> {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:8081").await
-        .map_err(|e| format!("Failed to bind teacher service: {}", e))?;
+    // Default to listening on 0.0.0.0 to be accessible from other containers
+    let host = std::env::var("TEACHER_SERVICE_HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
+    let port = std::env::var("TEACHER_SERVICE_PORT").unwrap_or_else(|_| "8081".to_string());
+    let addr = format!("{}:{}", host, port);
+
+    let listener = tokio::net::TcpListener::bind(&addr).await
+        .map_err(|e| format!("Failed to bind teacher service on {}: {}", addr, e))?;
 
     let service = Arc::new(TeacherService::new());
 
-    println!("Teacher service listening on 127.0.0.1:8081");
+    println!("Teacher service listening on {}", &addr);
 
     tokio::spawn(async move {
         loop {

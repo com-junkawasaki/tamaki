@@ -303,18 +303,36 @@ pub struct Message {
 }
 
 /// The content or "intent" of a message.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum MessageBody {
     /// A generic request to perform an action.
-    Request { action: String, params: Vec<u8> },
+    Request {
+        action: String,
+        params: Vec<u8>,
+    },
     /// A response to a previous request.
-    Response { result: Result<Vec<u8>, String> },
+    Response {
+        result: Result<Vec<u8>, String>,
+    },
     /// A broadcast of information to any interested listeners.
-    Gossip(Vec<u8>),
+    Gossip(GossipPayload),
     /// A request for another actor's Actor-DNA for potential crossover/learning.
     DnaExchangeRequest,
     /// A response containing a fragment of the actor's DNA.
-    DnaExchangeResponse(DnaFragment),
+    DnaExchangeResponse(Vec<DnaFragment>),
+}
+
+/// Represents the payload of a gossip message for sharing information across the actor network.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct GossipPayload {
+    /// The ID of the actor that originated the gossip.
+    pub originator: ActorId,
+    /// A summary of the originator's Program Interaction Hypergraph.
+    pub pih_summary: String,
+    /// The originator's current WellBecomingScore.
+    pub well_becoming_score: WellBecomingScore,
+    /// Time-to-live for the gossip message to prevent infinite propagation.
+    pub ttl: u8,
 }
 
 /// Represents a modification of an actor's internal state.

@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  gnn-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: gnn-service
+    ports:
+      - "8080:8080"
+    networks:
+      - actor-net
+
+  teacher-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: teacher-service
+    ports:
+      - "8081:8081"
+    environment:
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+    networks:
+      - actor-net
+
+networks:
+  actor-net:
+    driver: bridge
