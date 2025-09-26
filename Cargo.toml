@@ -9,6 +9,7 @@ members = [
     "crates/vm-gnn",
     "crates/vm-core",
     "crates/vm-scheduler",
+    "crates/vm-runtime",
 
     # --- 2. Actor Core ---
     "crates/vm-actor",

@@ -20,6 +20,19 @@ use vm_dht::{VmDht, DhtMessage};
 use vm_types::{ActorId, VmTime, PhiScore, PhiMetric, Energy, Message, MessageBody, DnaFragment, ActorEncryptionKey, EncryptedData};
 use vm_source_chain::SourceChain;
 
+impl Default for PhiOracle {
+    fn default() -> Self {
+        // For Default implementation, we'll create a simple DHT instance
+        // In a real implementation, this would be handled by the runtime
+        tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(async {
+                let dht = Arc::new(VmDht::new().await.unwrap());
+                Self::new(dht)
+            })
+    }
+}
+
 /// The PhiOracle actor implementation.
 pub struct PhiOracle {
     base: vm_actor::BaseActor,
