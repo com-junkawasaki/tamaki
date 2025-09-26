@@ -100,11 +100,11 @@ impl ActorGnnInstance {
             num_workers: 1,
         };
 
-        let trainer_result = tokio::task::spawn_blocking(move || {
-            use burn::backend::NdArray;
-            let device = NdArray::default();
-            GnnTrainer::new(training_config, device)
-        }).await;
+            let trainer_result = tokio::task::spawn_blocking(move || {
+                use burn_ndarray::NdArray;
+                let device = NdArray::default();
+                GnnTrainer::new(training_config, device)
+            }).await;
 
         match trainer_result {
             Ok(trainer) => {
@@ -148,7 +148,7 @@ impl ActorGnnInstance {
                 let final_loss = losses.last().copied().unwrap_or(0.0);
                 // Put trainer back
                 let new_trainer = tokio::task::spawn_blocking(move || {
-                    use burn::backend::NdArray;
+                    use burn_ndarray::NdArray;
                     let device = NdArray::default();
                     let config = TrainingConfig {
                         learning_rate: 0.001,
@@ -166,7 +166,7 @@ impl ActorGnnInstance {
             Err(e) => {
                 // Recreate trainer on error
                 let new_trainer = tokio::task::spawn_blocking(move || {
-                    use burn::backend::NdArray;
+                    use burn_ndarray::NdArray;
                     let device = NdArray::default();
                     let config = TrainingConfig {
                         learning_rate: 0.001,
@@ -337,20 +337,101 @@ impl GnnService {
     }
 }
 
-/// GNN service client for actors to communicate with the service
+/// Network message types for GNN service communication
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+enum NetworkMessageType {
+    Request,
+    Response,
+}
+
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+struct NetworkMessage {
+    message_type: NetworkMessageType,
+    actor_id: String,
+    payload: Vec<u8>,
+}
+
+/// GNN service client for actors to communicate with the external GNN process
 pub struct GnnServiceClient {
-    sender: mpsc::UnboundedSender<(GnnServiceMessage, mpsc::UnboundedSender<GnnServiceResponse>)>,
+    stream: tokio::net::TcpStream,
 }
 
 impl GnnServiceClient {
-    /// Creates a new client connected to a GNN service
-    pub fn new(sender: mpsc::UnboundedSender<(GnnServiceMessage, mpsc::UnboundedSender<GnnServiceResponse>)>) -> Self {
+    /// Creates a new client connected to a GNN service process
+    pub async fn connect(addr: &str) -> Result<Self, String> {
+        let stream = tokio::net::TcpStream::connect(addr).await
+            .map_err(|e| format!("Failed to connect to GNN service: {}", e))?;
+
+        Ok(Self { stream })
+    }
+
+    /// Sends a message to the GNN service process and waits for response
+    pub async fn send_message(&mut self, actor_id: &str, message: &GnnServiceMessage) -> Result<GnnServiceResponse, String> {
+        // Serialize the request
+        let payload = bincode::serialize(message)
+            .map_err(|e| format!("Failed to serialize message: {}", e))?;
+
+        let network_msg = NetworkMessage {
+            message_type: NetworkMessageType::Request,
+            actor_id: actor_id.to_string(),
+            payload,
+        };
+
+        let msg_data = bincode::serialize(&network_msg)
+            .map_err(|e| format!("Failed to serialize network message: {}", e))?;
+
+        // Send message length (4 bytes)
+        let msg_len = (msg_data.len() as u32).to_be_bytes();
+        self.stream.write_all(&msg_len).await
+            .map_err(|e| format!("Failed to send message length: {}", e))?;
+
+        // Send message data
+        self.stream.write_all(&msg_data).await
+            .map_err(|e| format!("Failed to send message data: {}", e))?;
+
+        // Read response length
+        let mut len_buf = [0u8; 4];
+        self.stream.read_exact(&mut len_buf).await
+            .map_err(|e| format!("Failed to read response length: {}", e))?;
+
+        let response_len = u32::from_be_bytes(len_buf) as usize;
+
+        if response_len > 1024 * 1024 { // 1MB limit
+            return Err("Response too large".to_string());
+        }
+
+        // Read response data
+        let mut response_buf = vec![0u8; response_len];
+        self.stream.read_exact(&mut response_buf).await
+            .map_err(|e| format!("Failed to read response data: {}", e))?;
+
+        // Deserialize network message
+        let network_response: NetworkMessage = bincode::deserialize(&response_buf)
+            .map_err(|e| format!("Failed to deserialize network response: {}", e))?;
+
+        // Deserialize actual response
+        let response: GnnServiceResponse = bincode::deserialize(&network_response.payload)
+            .map_err(|e| format!("Failed to deserialize response: {}", e))?;
+
+        Ok(response)
+    }
+}
+
+/// Legacy in-process client for backward compatibility
+/// Note: This is deprecated - use GnnServiceClient for external process communication
+pub struct LegacyGnnServiceClient {
+    sender: tokio::sync::mpsc::UnboundedSender<(GnnServiceMessage, tokio::sync::mpsc::UnboundedSender<GnnServiceResponse>)>,
+}
+
+impl LegacyGnnServiceClient {
+    /// Creates a new legacy client connected to an in-process GNN service
+    pub fn new(sender: tokio::sync::mpsc::UnboundedSender<(GnnServiceMessage, tokio::sync::mpsc::UnboundedSender<GnnServiceResponse>)>) -> Self {
         Self { sender }
     }
 
-    /// Sends a message to the GNN service and waits for response
+    /// Sends a message to the in-process GNN service
     pub async fn send_message(&self, message: GnnServiceMessage) -> Result<GnnServiceResponse, String> {
-        let (response_sender, mut response_receiver) = mpsc::unbounded_channel();
+        let (response_sender, mut response_receiver) = tokio::sync::mpsc::unbounded_channel();
 
         self.sender.send((message, response_sender))
             .map_err(|_| "Failed to send message to GNN service".to_string())?;
@@ -360,17 +441,54 @@ impl GnnServiceClient {
     }
 }
 
+/// LearningCapability implementation for GnnServiceClient
+/// Note: This requires mutable access to send messages, so it's not directly implemented.
+/// Instead, provide a wrapper that holds a mutable reference.
+pub struct GnnLearningCapability<'a> {
+    client: &'a mut GnnServiceClient,
+    actor_id: String,
+}
+
+impl<'a> GnnLearningCapability<'a> {
+    pub fn new(client: &'a mut GnnServiceClient, actor_id: &str) -> Self {
+        Self {
+            client,
+            actor_id: actor_id.to_string(),
+        }
+    }
+}
+
 #[async_trait]
-impl LearningCapability for GnnServiceClient {
+impl<'a> LearningCapability for GnnLearningCapability<'a> {
     async fn initialize_learning(&self) -> Result<(), String> {
-        // This would be implemented based on actor-specific initialization
-        Ok(())
+        // Initialize GNN for this actor
+        let init_msg = GnnServiceMessage::Initialize {
+            actor_id: vm_types::ActorId(self.actor_id.clone()),
+            config: crate::GnnServiceConfig::default(),
+        };
+
+        match self.client.send_message(&self.actor_id, &init_msg).await {
+            Ok(GnnServiceResponse::Initialized { success, .. }) => {
+                if success {
+                    Ok(())
+                } else {
+                    Err("Failed to initialize GNN".to_string())
+                }
+            }
+            _ => Err("Unexpected response from GNN service".to_string()),
+        }
     }
 
     fn predict_phi_improvement(&self) -> Option<f32> {
-        // Synchronous prediction - would need actor's PIH data
-        // This is a placeholder; real implementation would be async
-        Some(0.05)
+        // Synchronous prediction not available with external process
+        // Would need to implement async version or cache predictions
+        None
+    }
+
+    async fn learn_from_teacher(&self) -> Result<(), String> {
+        // This is a simplified implementation
+        // In a real system, this would get teacher data and send to GNN service
+        Ok(())
     }
 }
 

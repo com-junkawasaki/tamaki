@@ -15,6 +15,8 @@ use vm_types::{
 use vm_source_chain::SourceChain;
 use actors_interfaces::*;
 use actors_core::*;
+use actors_gnn_service::{GnnServiceClient, GnnLearningCapability};
+use actors_teacher_service::TeacherServiceClient;
 
 /// Base actor implementation.
 /// Open-Closed Principle: Extensible through composition
@@ -29,6 +31,10 @@ pub struct BaseActor {
     dna: Vec<DnaFragment>,
     /// Encryption manager
     encryption: EncryptionManager,
+    /// GNN service client (external process)
+    gnn_client: Option<GnnServiceClient>,
+    /// Teacher service client (external process)
+    teacher_client: Option<TeacherServiceClient>,
 }
 
 impl BaseActor {
@@ -58,7 +64,32 @@ impl BaseActor {
             state,
             dna,
             encryption,
+            gnn_client: None,
+            teacher_client: None,
         })
+    }
+
+    /// Connects to external GNN service
+    pub async fn connect_gnn_service(&mut self, addr: &str) -> Result<(), String> {
+        let client = GnnServiceClient::connect(addr).await?;
+        self.gnn_client = Some(client);
+        Ok(())
+    }
+
+    /// Connects to external teacher service
+    pub async fn connect_teacher_service(&mut self, addr: &str) -> Result<(), String> {
+        let client = TeacherServiceClient::connect(addr).await?;
+        self.teacher_client = Some(client);
+        Ok(())
+    }
+
+    /// Initializes learning with external services
+    pub async fn initialize_external_learning(&mut self) -> Result<(), String> {
+        if let Some(ref mut gnn_client) = self.gnn_client {
+            let learning_capability = GnnLearningCapability::new(gnn_client, &self.actor_id.0);
+            learning_capability.initialize_learning().await?;
+        }
+        Ok(())
     }
 
     /// Internal method to record state changes
@@ -134,6 +165,16 @@ impl MessageHandler for BaseActor {
                         &self.actor_id,
                         &message.from,
                         Ok(b"Response acknowledged".to_vec())
+                    )]
+                }
+                MessageBody::Gossip(_) |
+                MessageBody::DnaExchangeRequest |
+                MessageBody::DnaExchangeResponse(_) => {
+                    // Placeholder for gossip and DNA exchange - not implemented yet
+                    vec![MessageProcessor::create_response(
+                        &self.actor_id,
+                        &message.from,
+                        Ok(b"Message type not implemented".to_vec())
                     )]
                 }
             }

@@ -200,18 +200,132 @@ impl TeacherService {
     }
 }
 
-/// Teacher service client for actors
+/// Network message types for teacher service communication
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+enum NetworkMessageType {
+    Request,
+    Response,
+}
+
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+struct NetworkMessage {
+    message_type: NetworkMessageType,
+    actor_id: String,
+    payload: Vec<u8>,
+}
+
+/// Teacher service client for actors to communicate with the external teacher process
 pub struct TeacherServiceClient {
-    sender: tokio::sync::mpsc::UnboundedSender<(TeacherServiceMessage, tokio::sync::mpsc::UnboundedSender<TeacherServiceResponse>)>,
+    stream: tokio::net::TcpStream,
 }
 
 impl TeacherServiceClient {
-    /// Creates a new client connected to a teacher service
+    /// Creates a new client connected to a teacher service process
+    pub async fn connect(addr: &str) -> Result<Self, String> {
+        let stream = tokio::net::TcpStream::connect(addr).await
+            .map_err(|e| format!("Failed to connect to teacher service: {}", e))?;
+
+        Ok(Self { stream })
+    }
+
+    /// Analyzes a PIH using the teacher service process
+    pub async fn analyze_pih(&mut self, actor_id: &ActorId, pih: &ProgramInteractionHypergraph) -> Result<TeacherData, String> {
+        let message = TeacherServiceMessage::Analyze {
+            actor_id: actor_id.clone(),
+            pih: pih.clone(),
+        };
+
+        let response = self.send_message(actor_id, &message).await?;
+
+        match response {
+            TeacherServiceResponse::Analyzed { teacher_data, error, .. } => {
+                teacher_data.ok_or(error.unwrap_or("Unknown error".to_string()))
+            }
+            _ => Err("Unexpected response type".to_string()),
+        }
+    }
+
+    /// Gets teacher service status
+    pub async fn get_status(&mut self, actor_id: &ActorId) -> Result<(bool, Option<u128>), String> {
+        let message = TeacherServiceMessage::GetStatus {
+            actor_id: actor_id.clone(),
+        };
+
+        let response = self.send_message(actor_id, &message).await?;
+
+        match response {
+            TeacherServiceResponse::Status { is_initialized, last_analysis, .. } => {
+                Ok((is_initialized, last_analysis))
+            }
+            _ => Err("Unexpected response type".to_string()),
+        }
+    }
+
+    /// Sends a message to the teacher service process and waits for response
+    async fn send_message(&mut self, actor_id: &ActorId, message: &TeacherServiceMessage) -> Result<TeacherServiceResponse, String> {
+        // Serialize the request
+        let payload = bincode::serialize(message)
+            .map_err(|e| format!("Failed to serialize message: {}", e))?;
+
+        let network_msg = NetworkMessage {
+            message_type: NetworkMessageType::Request,
+            actor_id: actor_id.0.clone(),
+            payload,
+        };
+
+        let msg_data = bincode::serialize(&network_msg)
+            .map_err(|e| format!("Failed to serialize network message: {}", e))?;
+
+        // Send message length (4 bytes)
+        let msg_len = (msg_data.len() as u32).to_be_bytes();
+        self.stream.write_all(&msg_len).await
+            .map_err(|e| format!("Failed to send message length: {}", e))?;
+
+        // Send message data
+        self.stream.write_all(&msg_data).await
+            .map_err(|e| format!("Failed to send message data: {}", e))?;
+
+        // Read response length
+        let mut len_buf = [0u8; 4];
+        self.stream.read_exact(&mut len_buf).await
+            .map_err(|e| format!("Failed to read response length: {}", e))?;
+
+        let response_len = u32::from_be_bytes(len_buf) as usize;
+
+        if response_len > 1024 * 1024 { // 1MB limit
+            return Err("Response too large".to_string());
+        }
+
+        // Read response data
+        let mut response_buf = vec![0u8; response_len];
+        self.stream.read_exact(&mut response_buf).await
+            .map_err(|e| format!("Failed to read response data: {}", e))?;
+
+        // Deserialize network message
+        let network_response: NetworkMessage = bincode::deserialize(&response_buf)
+            .map_err(|e| format!("Failed to deserialize network response: {}", e))?;
+
+        // Deserialize actual response
+        let response: TeacherServiceResponse = bincode::deserialize(&network_response.payload)
+            .map_err(|e| format!("Failed to deserialize response: {}", e))?;
+
+        Ok(response)
+    }
+}
+
+/// Legacy in-process client for backward compatibility
+/// Note: This is deprecated - use TeacherServiceClient for external process communication
+pub struct LegacyTeacherServiceClient {
+    sender: tokio::sync::mpsc::UnboundedSender<(TeacherServiceMessage, tokio::sync::mpsc::UnboundedSender<TeacherServiceResponse>)>,
+}
+
+impl LegacyTeacherServiceClient {
+    /// Creates a new legacy client connected to an in-process teacher service
     pub fn new(sender: tokio::sync::mpsc::UnboundedSender<(TeacherServiceMessage, tokio::sync::mpsc::UnboundedSender<TeacherServiceResponse>)>) -> Self {
         Self { sender }
     }
 
-    /// Analyzes a PIH using the teacher service
+    /// Analyzes a PIH using the in-process teacher service
     pub async fn analyze_pih(&self, actor_id: &ActorId, pih: &ProgramInteractionHypergraph) -> Result<TeacherData, String> {
         let (response_sender, mut response_receiver) = tokio::sync::mpsc::unbounded_channel();
 

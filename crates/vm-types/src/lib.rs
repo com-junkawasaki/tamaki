@@ -57,6 +57,23 @@ pub struct TaskCharacteristics {
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ActorId(pub String);
 
+impl std::fmt::Display for ActorId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl ActorId {
+    /// Generates a new unique ActorId based on random data
+    pub fn generate() -> Self {
+        use rand::Rng;
+        let mut rng = rand::thread_rng();
+        let random_bytes: [u8; 32] = rng.gen();
+        let hash = blake3::hash(&random_bytes);
+        Self(bs58::encode(hash.as_bytes()).into_string())
+    }
+}
+
 /// A content-addressable identifier for a specific entry in an actor's source chain.
 ///
 /// Calculated as `blake3(previous_entry_hash + current_entry_data)`.
@@ -178,6 +195,9 @@ impl Dag {
 /// It is governed by the Meta-DNA's Law of Conservation. It is a discrete quantity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
 pub struct Gen(pub u128);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
+pub struct Energy(pub u64);
 
 /// Represents a fragment of an actor's mutable, genetic code.
 ///
