@@ -5,10 +5,6 @@
 //! and interact with the digital ecosystem.
 
 use clap::{Parser, Subcommand};
-use vm_actor::AutopoieticActor;
-use vm_blueprint_phi_oracle::PhiOracle;
-use vm_blueprint_lifeform::InformationLifeForm;
-use vm_dht::VmDht;
 use vm_runtime::VmRuntime;
 use vm_types::DnaFragment;
 use std::sync::Arc;
@@ -50,13 +46,13 @@ enum Commands {
         #[arg(short, long, default_value = "default")]
         universe_id: String,
     },
-    /// Query the universe's Φ score
+    /// Query the universe's Well-becoming (Φ) score
     QueryPhi {
         /// Universe ID
         #[arg(short, long, default_value = "default")]
         universe_id: String,
     },
-    /// List all actors in the universe
+    /// List all active actors
     ListActors {
         /// Universe ID
         #[arg(short, long, default_value = "default")]
@@ -67,7 +63,7 @@ enum Commands {
         /// Universe ID
         #[arg(short, long, default_value = "default")]
         universe_id: String,
-        /// Target actor ID
+        /// Actor ID to send message to
         #[arg(short, long)]
         actor_id: String,
         /// Message content
@@ -101,6 +97,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Err(e) => {
                     println!("❌ Failed to create VM runtime: {:?}", e);
                 }
+            }
         }
 
         Commands::Status { universe_id } => {
@@ -129,7 +126,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             DnaFragment("well_becoming_optimization".to_string()),
                         ];
 
-                        match vm.create_actor::<PhiOracle>(dna).await {
+                        match vm.create_actor::<vm_blueprint_phi_oracle::PhiOracle>(dna).await {
                             Ok(actor_id) => {
                                 println!("✅ PhiOracle spawned successfully!");
                                 println!("   Actor ID: {}", actor_id.0);
@@ -157,7 +154,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             match vm {
                 Ok(vm_guard) => {
                     if let Some(vm) = vm_guard.as_ref() {
-                        match vm.create_actor::<InformationLifeForm>(vec![]).await {
+                        match vm.create_actor::<vm_blueprint_lifeform::InformationLifeForm>(vec![]).await {
                             Ok(actor_id) => {
                                 println!("✅ InformationLifeForm spawned successfully!");
                                 println!("   Actor ID: {}", actor_id.0);
@@ -198,20 +195,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             0.0 // No actors, universe is dormant
                         };
 
-                                    println!("✅ Universe Φ: {:.6}", universe_phi);
-                                    println!("   Interpretation:");
-                                    if universe_phi > 0.8 {
-                                        println!("   🌟 Excellent - The universe is thriving!");
-                                    } else if universe_phi > 0.6 {
-                                        println!("   ✅ Good - The universe is healthy");
-                                    } else if universe_phi > 0.4 {
-                                        println!("   ⚠️  Fair - Room for improvement");
-                                    } else {
-                                        println!("   🔴 Poor - The universe needs attention");
-                                    }
-                                    println!("   Active actors: {}", actor_count);
-                                });
-                }
+                        println!("✅ Universe Φ: {:.6}", universe_phi);
+                        println!("   Interpretation:");
+                        if universe_phi > 0.8 {
+                            println!("   🌟 Excellent - The universe is thriving!");
+                        } else if universe_phi > 0.6 {
+                            println!("   ✅ Good - The universe is healthy");
+                        } else if universe_phi > 0.4 {
+                            println!("   ⚠️  Fair - Room for improvement");
+                        } else {
+                            println!("   🔴 Poor - The universe needs attention");
+                        }
+                        println!("   Active actors: {}", actor_count);
                     } else {
                         println!("❌ No VM runtime available. Create a universe first with 'create-universe'");
                     }
