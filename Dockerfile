@@ -1,6 +1,6 @@
-# Use the official Rust image as a build environment.
-# Specify the Rust version to ensure consistent builds.
-FROM rust:1.78
+# Use the nightly Rust image as a build environment to support edition2024.
+# The nightly version is required for edition2024 support.
+FROM rustlang/rust:nightly
 
 # Install dependencies needed for building
 RUN apt-get update && apt-get install -y protobuf-compiler
