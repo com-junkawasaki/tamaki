@@ -259,6 +259,17 @@ pub const BASE_LIFESPAN_IN_DAYS: u128 = 1205;
 /// The base lifespan of an actor, converted to nanoseconds.
 pub const BASE_LIFESPAN_IN_NANOS: u128 = BASE_LIFESPAN_IN_DAYS * NANOS_PER_DAY;
 
+impl VmTime {
+    /// Get the current time in nanoseconds since Unix epoch.
+    pub fn now() -> Self {
+        Self(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        )
+    }
+}
 
 /// A message passed between actors.
 ///

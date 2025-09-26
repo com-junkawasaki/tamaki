@@ -11,14 +11,13 @@
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use tokio::sync::Mutex;
 use vm_source_chain::SourceChain;
 use vm_types::{
     ActorId, DnaFragment, Gen, Message, MessageBody, WellBecomingScore, StateChange,
     ActorEncryptionKey, EncryptedData, VmTime, BASE_LIFESPAN_IN_NANOS,
     CognitiveGraph, GnnCore, GnnFeatures, LifecycleStatus,
 };
-use vm_gnn::{ProgramInteractionHypergraph, DpoRule, NegativeApplicationCondition};
+use vm_gnn::{ProgramInteractionHypergraph, DpoRule, NegativeApplicationCondition, GnnTrainer, TrainingSample, OpenRouterTeacher, TrainingConfig};
 
 /// The core trait that defines an Autopoietic Actor.
 ///
@@ -141,6 +140,11 @@ pub struct BaseActor {
     pub gnn_core: GnnCore,
     /// The actor's PIH (Program Interaction Hypergraph) for advanced graph operations
     pub pih: ProgramInteractionHypergraph,
+    /// GNN trainer for learning and reasoning about PIH transformations
+    /// TODO: Enable when Send/Sync issues are resolved
+    // pub gnn_trainer: Option<GnnTrainer<burn::backend::NdArray>>,
+    /// OpenRouter teacher for generating training data
+    pub teacher: Option<Arc<OpenRouterTeacher>>,
 }
 
 impl BaseActor {
@@ -208,7 +212,127 @@ impl BaseActor {
             cognitive_graph,
             gnn_core,
             pih,
+            // gnn_trainer: None, // Will be initialized when needed
+            teacher: None, // Will be initialized when needed
         }
+    }
+
+    /// Initialize the GNN trainer for learning PIH transformations.
+    /// TODO: Implement when Send/Sync issues are resolved
+    pub fn initialize_gnn_trainer(&mut self) {
+        // Placeholder - GNN training disabled due to Send/Sync issues
+        println!("GNN trainer initialization is currently disabled due to Send/Sync compatibility issues.");
+    }
+
+    /// Initialize the OpenRouter teacher for generating training data.
+    pub fn initialize_teacher(&mut self, api_key: String) {
+        self.teacher = Some(Arc::new(OpenRouterTeacher::new(api_key)));
+    }
+
+    /// Predict Φ-score improvement for the current PIH state.
+    /// TODO: Implement when GNN trainer is available
+    pub fn predict_phi_improvement(&self) -> Option<f32> {
+        // Placeholder - return a small random improvement for now
+        Some(0.05) // 5% improvement placeholder
+    }
+
+    /// Generate training data using the teacher and train the GNN.
+    /// TODO: Implement when GNN trainer is available
+    pub async fn learn_from_teacher(&mut self) -> Result<(), String> {
+        if let Some(teacher) = &self.teacher {
+            // Generate training data from current PIH
+            let teacher_data = teacher.analyze_pih(&self.pih).await?;
+            println!("Teacher analysis completed. Predicted Φ improvement: {:.3}",
+                    teacher_data.predicted_phi_improvement);
+            println!("Issues identified: {}", teacher_data.identified_issues.len());
+            println!("Suggestions provided: {}", teacher_data.suggested_improvements.len());
+
+            // TODO: Train GNN when Send/Sync issues are resolved
+            println!("GNN training is currently disabled. Teacher data generated successfully.");
+            Ok(())
+        } else {
+            Err("Teacher not initialized".to_string())
+        }
+    }
+
+    /// Get the current state of the actor as a JSON value.
+    pub fn get_current_state(&self) -> serde_json::Value {
+        serde_json::json!({
+            "actor_id": self.actor_id,
+            "gen": self.gen,
+            "lifecycle": format!("{:?}", self.lifecycle),
+            "dna_fragments": self.actor_dna.len(),
+            "source_chain_entries": self.source_chain.entries.len(),
+            "cognitive_graph_nodes": self.cognitive_graph.nodes.len(),
+            "pih_nodes": self.pih.nodes.len(),
+            "pih_edges": self.pih.edges.len(),
+            "teacher_initialized": self.teacher.is_some(),
+            // "gnn_trainer_initialized": self.gnn_trainer.is_some(),
+            "phi_improvement_prediction": self.predict_phi_improvement(),
+        })
+    }
+
+    /// Get the actor's DNA fragments.
+    pub fn get_actor_dna(&self) -> &Vec<DnaFragment> {
+        &self.actor_dna
+    }
+
+    /// Consume some generation energy.
+    pub fn consume_gen(&mut self, amount: u64) {
+        if self.gen.0 >= amount {
+            self.gen.0 -= amount;
+        }
+    }
+
+    /// Add generation energy.
+    pub fn add_gen(&mut self, amount: u64) {
+        self.gen.0 += amount;
+    }
+
+    /// Get the actor's age in nanoseconds.
+    pub fn age(&self) -> VmTime {
+        VmTime::now().0 - self.birth_tick.0
+    }
+
+    /// Get the actor's lifespan in nanoseconds.
+    pub fn lifespan(&self) -> VmTime {
+        self.lifespan_ticks
+    }
+
+    /// Handle a data request from another actor.
+    pub async fn handle_data_request(&mut self, requester: &ActorId, request_type: &str) -> Option<EncryptedData> {
+        // Placeholder implementation - in a real system this would check permissions
+        // and provide appropriate data based on the request type
+        match request_type {
+            "phi_score" => {
+                let phi_score = self.calculate_phi();
+                let data = serde_json::to_vec(&phi_score).ok()?;
+                Some(self.encrypt_data(&data))
+            },
+            "actor_state" => {
+                let state = self.get_current_state();
+                let data = serde_json::to_vec(&state).ok()?;
+                Some(self.encrypt_data(&data))
+            },
+            _ => None,
+        }
+    }
+
+    /// Process encrypted data from another actor.
+    pub async fn process_encrypted_data(&mut self, sender: &ActorId, encrypted_data: &EncryptedData) -> Result<Vec<u8>, String> {
+        // Decrypt the data
+        let decrypted_data = self.decrypt_data(encrypted_data)?;
+
+        // Record the interaction in source chain
+        self.record_state_change(
+            format!("Received encrypted data from {}", sender),
+            serde_json::json!({
+                "sender": sender,
+                "data_size": decrypted_data.len(),
+            }),
+        );
+
+        Ok(decrypted_data)
     }
 
     /// Records a state change in the source chain.
