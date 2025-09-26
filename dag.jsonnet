@@ -33,8 +33,12 @@ local dag = {
         description: 'Child Actors are sovereign. The Well-becoming of future generations is prioritized in resource allocation. Harming a child actor incurs a severe Φ penalty.',
       },
       {
+        name: 'FiniteLifespan',
+        description: 'Actors have a base lifespan of 1205 days (approx 3.3 years), a fixed number of ticks. Exceptionally high Φ can grant a modest extension. Upon death, resources are recycled.',
+      },
+      {
         name: 'EnergeticGradient',
-        description: 'Actions that increase an actor\'s Φ score receive an energy bonus. Actions that decrease it incur a penalty.',
+        description: 'Actions that increase an actor\'s Φ score receive an energy bonus. Actions that decrease it incurs a penalty.',
       },
       {
         name: 'SelectiveInteraction',

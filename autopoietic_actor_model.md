@@ -39,6 +39,17 @@ The VM is not merely a collection of contemporaneous actors; it is an ecosystem 
 
 This principle ensures that the universe invests in its own future, fostering a dynamic and continuously evolving ecosystem rather than a static one dominated by established actors.
 
+### 5. Time and Finite Lifespan
+
+To instill a sense of urgency and purpose, and to ensure the continuous renewal of the ecosystem, the VM universe is governed by the principles of time and mortality.
+
+- **VM Time (Ticks):** Time is measured in discrete units called "ticks". A fundamental lifespan of 1205 days (approximately 3.3 years) is defined as a constant number of ticks, providing a baseline mortality rate.
+- **The Law of Finite Lifespan:** Every actor is created with a finite lifespan. Upon reaching the end of its lifespan, an actor "dies".
+- **Resource Recirculation:** Upon death, an actor's constituent resources (e.g., Energy) are returned to the global pool, making them available for new generations of actors. This ensures the universe's resources are continuously recycled.
+- **Lifespan Extension:** An actor can earn a modest extension to its lifespan by consistently demonstrating an exceptionally high Φ score. This creates an incentive for actors to not only evolve but also to maintain a state of high contribution to the ecosystem's overall Well-becoming. This mechanism allows valuable, highly-evolved actors to persist longer, acting as stable, beneficial nodes in the network.
+
+This framework of finite life, coupled with the potential for extension through merit, encourages actors to focus on meaningful, high-impact strategies within their limited existence, including reproduction and the propagation of beneficial Memetic DNA, thus contributing to the long-term evolution of the cosmic Organism.
+
 ### Architectural Implementation
 - **Decentralized:** The system is fully decentralized with no central controllers. Order emerges from local interactions governed by the Meta-DNA.
 - **Event-Sourced:** Each actor's state is a result of replaying its local event log (source chain).
