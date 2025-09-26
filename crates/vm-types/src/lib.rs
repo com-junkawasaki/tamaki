@@ -105,7 +105,7 @@ pub struct DnaFragment(pub String);
 
 // --- Well-becoming Principle Types ---
 
-/// A composite score representing an actor's "Well-becoming" or health.
+/// A composite score representing an actor's "Well-becoming" or process of development.
 ///
 /// This score is calculated by a `PhiOracle` actor based on various metrics
 /// and is central to the evolutionary pressures within the VM.

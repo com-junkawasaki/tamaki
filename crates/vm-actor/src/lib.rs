@@ -3,7 +3,7 @@
 //! This crate defines the core `AutopoieticActor` trait that all actors in the VM
 //! must implement. An Autopoietic Actor is self-producing and self-maintaining,
 //! capable of processing messages, managing its own state, and evolving its DNA
-//! in pursuit of higher Well-being (Φ).
+//! in pursuit of higher Well-becoming (Φ).
 //!
 //! Each actor maintains its own encryption key and only discloses private data
 //! through authorized message exchanges, ensuring data privacy and autonomy.
@@ -22,7 +22,7 @@ use vm_types::{
 ///
 /// All actors in the VM must implement this trait. It defines the basic
 /// capabilities that enable self-production, self-maintenance, and evolution
-/// towards Well-being.
+/// towards Well-becoming.
 #[async_trait]
 pub trait AutopoieticActor: Send + Sync {
     /// Returns the unique identifier for this actor.
@@ -61,7 +61,7 @@ pub trait AutopoieticActor: Send + Sync {
 
     /// Calculates and returns the current Φ score for this actor.
     ///
-    /// The Φ score is a composite metric representing the actor's Well-being,
+    /// The Φ score is a composite metric representing the actor's Well-becoming,
     /// calculated from various metrics like efficiency, resilience, synergy, etc.
     fn calculate_phi(&self) -> PhiScore;
 

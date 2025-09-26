@@ -2,7 +2,7 @@
 //!
 //! This crate implements the immutable physical laws of the Autopoietic VM universe.
 //! The Meta-DNA defines the fundamental principles that govern all actor behavior,
-//! ensuring the system's evolution towards Well-being (Φ) while maintaining
+//! ensuring the system's evolution towards Well-becoming (Φ) while maintaining
 //! energy conservation and verifiable state transitions.
 //!
 //! The Meta-DNA cannot be changed by actors - it is the bedrock of the universe.
@@ -16,9 +16,9 @@ use vm_types::{Energy, PhiScore, ActorId, Message};
 /// It cannot be modified at runtime - it's compiled into the VM itself.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MetaDna {
-    /// The fundamental drive towards Well-being
-    pub well_being_principle: WellBeingPrinciple,
-    /// The specific laws that enforce the Well-being principle
+    /// The fundamental drive towards Well-becoming
+    pub well_becoming_principle: WellBecomingPrinciple,
+    /// The specific laws that enforce the Well-becoming principle
     pub laws: Vec<Law>,
 }
 
@@ -26,7 +26,7 @@ impl MetaDna {
     /// Creates the standard Meta-DNA for the Autopoietic VM.
     pub fn standard() -> Self {
         MetaDna {
-            well_being_principle: WellBeingPrinciple {
+            well_becoming_principle: WellBecomingPrinciple {
                 phi_metrics: vec![
                     PhiMetric::Efficiency,
                     PhiMetric::Resilience,
@@ -91,13 +91,13 @@ impl MetaDna {
     }
 }
 
-/// The principle that drives the universe towards Well-being.
+/// The principle that drives the universe towards Well-becoming.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct WellBeingPrinciple {
+pub struct WellBecomingPrinciple {
     pub phi_metrics: Vec<PhiMetric>,
 }
 
-/// The individual metrics that contribute to Φ (Well-being).
+/// The individual metrics that contribute to Φ (Well-becoming).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum PhiMetric {
     Efficiency,
@@ -316,7 +316,7 @@ mod tests {
     fn test_meta_dna_creation() {
         let meta_dna = MetaDna::standard();
         assert_eq!(meta_dna.laws.len(), 4);
-        assert_eq!(meta_dna.well_being_principle.phi_metrics.len(), 5);
+        assert_eq!(meta_dna.well_becoming_principle.phi_metrics.len(), 5);
     }
 
     #[test]

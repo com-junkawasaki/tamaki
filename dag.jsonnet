@@ -16,7 +16,7 @@ local dag = {
   meta_dna: {
     // The core principle driving evolution.
     well_becoming_principle: {
-      description: 'The fundamental drive for the system and its components to evolve towards a state of higher "Well-being" (Φ).',
+      description: 'The fundamental drive for the system and its components to evolve towards a state of higher "Well-becoming" (Φ).',
       phi_metrics: [
         'Efficiency(energy_per_task)',
         'Resilience(recovery_time_from_faults)',
