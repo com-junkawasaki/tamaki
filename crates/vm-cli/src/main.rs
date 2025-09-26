@@ -191,7 +191,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         // Simulate universe Φ based on actor count and activity
                         let universe_phi = if actor_count > 0 {
                             0.8 // With actors, universe has good Φ
-                        } else {
+        } else {
                             0.0 // No actors, universe is dormant
                         };
 
