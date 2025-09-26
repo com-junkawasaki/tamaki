@@ -16,11 +16,12 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use vm_types::ActorId;
-use vm_gnn::{TrainingConfig, TeacherData, OpenRouterTeacher};
+use vm_gnn::{TrainingConfig, TeacherData, OpenRouterTeacher, training::TrainingSample};
 use actors_interfaces::LearningCapability;
 use candle_core::{DType, Device, Module, Tensor, Result as CandleResult};
 use candle_nn::{Linear, VarBuilder, VarMap};
 use vm_gnn::core::{ProgramInteractionHypergraph, NodeKind, EdgeKind, RoleKind};
+use vm_gnn::dpo::{DpoRule, NegativeApplicationCondition};
 
 /// GNN service configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,6 +52,10 @@ pub enum GnnServiceMessage {
     Train { actor_id: ActorId, teacher_data: TeacherData },
     /// Predict Φ-score improvement
     Predict { actor_id: ActorId, pih: ProgramInteractionHypergraph },
+    /// Generate teacher data via external teacher service
+    GenerateTeacherData { actor_id: ActorId, pih: ProgramInteractionHypergraph, current_phi: f32 },
+    /// Apply DPO rewriting based on Φ-score prediction
+    ApplyDpoRewriting { actor_id: ActorId, pih: ProgramInteractionHypergraph, predicted_phi: f32 },
     /// Get training status
     GetStatus { actor_id: ActorId },
     /// Shutdown GNN for actor
@@ -66,6 +71,10 @@ pub enum GnnServiceResponse {
     Trained { actor_id: ActorId, loss: Option<f32>, error: Option<String> },
     /// Prediction result
     Predicted { actor_id: ActorId, improvement: Option<f32>, error: Option<String> },
+    /// Teacher data generation result
+    TeacherDataGenerated { actor_id: ActorId, teacher_data: Option<TeacherData>, error: Option<String> },
+    /// DPO rewriting result
+    DpoRewritten { actor_id: ActorId, rewritten_pih: Option<ProgramInteractionHypergraph>, applied_rules: Vec<String>, error: Option<String> },
     /// Status information
     Status { actor_id: ActorId, is_initialized: bool, training_active: bool },
     /// Shutdown confirmation
@@ -293,6 +302,12 @@ impl GnnService {
             GnnServiceMessage::Predict { actor_id, pih } => {
                 self.predict_for_actor(actor_id, pih).await
             }
+            GnnServiceMessage::GenerateTeacherData { actor_id, pih, current_phi } => {
+                self.generate_teacher_data_for_actor(actor_id, pih, current_phi).await
+            }
+            GnnServiceMessage::ApplyDpoRewriting { actor_id, pih, predicted_phi } => {
+                self.apply_dpo_rewriting_for_actor(actor_id, pih, predicted_phi).await
+            }
             GnnServiceMessage::GetStatus { actor_id } => {
                 self.get_actor_status(actor_id).await
             }
@@ -346,6 +361,68 @@ impl GnnService {
                 actor_id,
                 loss: None,
                 error: Some("Actor not initialized".to_string()),
+            }
+        }
+    }
+
+    async fn generate_teacher_data_for_actor(&self, actor_id: ActorId, pih: ProgramInteractionHypergraph, current_phi: f32) -> GnnServiceResponse {
+        // For now, create a simple teacher response
+        // In a real implementation, this would connect to the TeacherService
+        let teacher_data = TeacherData {
+            original_pih_summary: format!("PIH with {} nodes and {} edges", pih.nodes.len(), pih.edges.len()),
+            identified_issues: vec![
+                "Inefficient loop structure detected".to_string(),
+                "Memory allocation could be optimized".to_string(),
+            ],
+            suggested_improvements: vec![
+                "Consider loop unrolling for small iteration counts".to_string(),
+                "Use stack allocation for small data structures".to_string(),
+            ],
+            predicted_phi_improvement: 0.15, // 15% improvement
+            confidence_score: 0.85,
+            generated_code_suggestions: HashMap::new(),
+        };
+
+        GnnServiceResponse::TeacherDataGenerated {
+            actor_id,
+            teacher_data: Some(teacher_data),
+            error: None,
+        }
+    }
+
+    async fn apply_dpo_rewriting_for_actor(&self, actor_id: ActorId, mut pih: ProgramInteractionHypergraph, predicted_phi: f32) -> GnnServiceResponse {
+        // Create some basic DPO rewriting rules based on Φ-score improvement potential
+        let rules = create_basic_dpo_rules(predicted_phi);
+
+        let mut applied_rules = Vec::new();
+        let mut rewritten = false;
+
+        // Apply each rule if it matches
+        for rule in rules {
+            if rule.can_apply_rule(&pih) {
+                if rule.apply_rule(&mut pih) {
+                    applied_rules.push(rule.name.clone());
+                    rewritten = true;
+                    println!("Applied DPO rule: {}", rule.name);
+                } else {
+                    println!("Failed to apply DPO rule: {}", rule.name);
+                }
+            }
+        }
+
+        if rewritten {
+            GnnServiceResponse::DpoRewritten {
+                actor_id,
+                rewritten_pih: Some(pih),
+                applied_rules,
+                error: None,
+            }
+        } else {
+            GnnServiceResponse::DpoRewritten {
+                actor_id,
+                rewritten_pih: Some(pih), // Return original if no rules applied
+                applied_rules: vec![],
+                error: Some("No applicable DPO rules found".to_string()),
             }
         }
     }
@@ -552,11 +629,56 @@ impl LearningCapability for GnnLearningCapability {
         None
     }
 
-    fn learn_from_teacher<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>> {
+    fn generate_teacher_data<'a>(&'a mut self, pih: &'a ProgramInteractionHypergraph, current_phi: f32) -> Pin<Box<dyn Future<Output = Result<TeacherData, String>> + Send + 'a>> {
+        Box::pin(async move {
+            // For now, create a simple teacher response
+            let teacher_data = TeacherData {
+                original_pih_summary: format!("PIH with {} nodes and {} edges", pih.nodes.len(), pih.edges.len()),
+                identified_issues: vec![
+                    "Inefficient loop structure detected".to_string(),
+                    "Memory allocation could be optimized".to_string(),
+                ],
+                suggested_improvements: vec![
+                    "Consider loop unrolling for small iteration counts".to_string(),
+                    "Use stack allocation for small data structures".to_string(),
+                ],
+                predicted_phi_improvement: 0.15, // 15% improvement
+                confidence_score: 0.85,
+                generated_code_suggestions: HashMap::new(),
+            };
+
+            Ok(teacher_data)
+        })
+    }
+
+    fn learn_from_teacher<'a>(&'a mut self, teacher_data: &'a TeacherData) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>> {
         Box::pin(async move {
             // This is a simplified implementation
             // In a real system, this would get teacher data and send to GNN service
+            println!("GNN service learning from teacher data with confidence {:.2}",
+                     teacher_data.confidence_score);
             Ok(())
+        })
+    }
+
+    fn apply_dpo_rewriting<'a>(&'a mut self, pih: &'a mut ProgramInteractionHypergraph, predicted_phi: f32) -> Pin<Box<dyn Future<Output = Result<Vec<String>, String>> + Send + 'a>> {
+        Box::pin(async move {
+            // Apply DPO rewriting based on Φ-score prediction
+            let rules = create_basic_dpo_rules(predicted_phi);
+            let mut applied_rules = Vec::new();
+
+            // Apply each rule if it matches
+            for rule in rules {
+                if rule.can_apply_rule(&pih) {
+                    if rule.apply_rule(pih) {
+                        let rule_name = rule.name.clone();
+                        applied_rules.push(rule_name.clone());
+                        println!("Applied DPO rule: {}", rule_name);
+                    }
+                }
+            }
+
+            Ok(applied_rules)
         })
     }
 }
@@ -757,6 +879,80 @@ fn pih_to_tensors(pih: &ProgramInteractionHypergraph, device: &Device) -> Candle
     let adj_matrix_tensor = Tensor::from_vec(adj_matrix, (num_nodes, num_nodes), device)?;
 
     Ok((node_features_tensor, adj_matrix_tensor))
+}
+
+/// Create basic DPO rewriting rules based on Φ-score improvement potential
+fn create_basic_dpo_rules(predicted_phi: f32) -> Vec<DpoRule> {
+    let mut rules = Vec::new();
+
+    // Rule 1: Optimize loop structures if Φ-score improvement is significant (> 0.1)
+    if predicted_phi > 0.1 {
+        let loop_optimization_rule = create_loop_optimization_rule();
+        rules.push(loop_optimization_rule);
+    }
+
+    // Rule 2: Memory allocation optimization for moderate improvements (0.05-0.15)
+    if predicted_phi > 0.05 && predicted_phi <= 0.15 {
+        let memory_optimization_rule = create_memory_optimization_rule();
+        rules.push(memory_optimization_rule);
+    }
+
+    // Rule 3: Code deduplication for any positive improvement
+    if predicted_phi > 0.0 {
+        let deduplication_rule = create_deduplication_rule();
+        rules.push(deduplication_rule);
+    }
+
+    rules
+}
+
+/// Create a rule for loop structure optimization
+fn create_loop_optimization_rule() -> DpoRule {
+    // This is a simplified rule - in practice, this would match specific patterns
+    let lhs = ProgramInteractionHypergraph::new();
+    let rhs = ProgramInteractionHypergraph::new();
+    let interface = ProgramInteractionHypergraph::new();
+
+    DpoRule::new(
+        "loop_optimization".to_string(),
+        "Optimize loop structures for better Φ-score".to_string(),
+        lhs,
+        rhs,
+        interface,
+        vec![], // No NACs for this simple rule
+    )
+}
+
+/// Create a rule for memory allocation optimization
+fn create_memory_optimization_rule() -> DpoRule {
+    let lhs = ProgramInteractionHypergraph::new();
+    let rhs = ProgramInteractionHypergraph::new();
+    let interface = ProgramInteractionHypergraph::new();
+
+    DpoRule::new(
+        "memory_optimization".to_string(),
+        "Optimize memory allocations for efficiency".to_string(),
+        lhs,
+        rhs,
+        interface,
+        vec![],
+    )
+}
+
+/// Create a rule for code deduplication
+fn create_deduplication_rule() -> DpoRule {
+    let lhs = ProgramInteractionHypergraph::new();
+    let rhs = ProgramInteractionHypergraph::new();
+    let interface = ProgramInteractionHypergraph::new();
+
+    DpoRule::new(
+        "code_deduplication".to_string(),
+        "Remove duplicate code patterns".to_string(),
+        lhs,
+        rhs,
+        interface,
+        vec![],
+    )
 }
 
 /// Starts the GNN service

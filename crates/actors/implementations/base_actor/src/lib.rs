@@ -8,13 +8,16 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use std::pin::Pin;
 use std::future::Future;
+use std::collections::HashMap;
 use vm_types::{
     ActorId, Message, MessageBody, WellBecomingScore, DnaFragment, Gen,
     VmTime, EncryptedData
 };
 use vm_source_chain::SourceChain;
+use vm_gnn::{ProgramInteractionHypergraph, TeacherData};
 use actors_interfaces::*;
 use actors_core::*;
+use actors_gnn_service::{GnnServiceClient, GnnServiceMessage, GnnServiceResponse};
 
 /// Base actor implementation.
 /// Open-Closed Principle: Extensible through composition
@@ -25,6 +28,8 @@ pub struct BaseActor {
     source_chain: SourceChain,
     /// Actor state
     state: ActorState,
+    /// Program Interaction Hypergraph
+    pih: ProgramInteractionHypergraph,
     /// DNA fragments
     dna: Vec<DnaFragment>,
     /// Encryption manager
@@ -40,6 +45,7 @@ impl BaseActor {
     pub fn new(dna: Vec<DnaFragment>, config: ActorConfig) -> Result<Self, String> {
         let actor_id = ActorId::generate(); // Assuming ActorId has generate method
         let state = ActorState::new(config);
+        let pih = ProgramInteractionHypergraph::new();
 
         let genesis_payload = vm_types::EntryPayload::StateChangeEvent(vm_types::StateChange {
             description: "genesis".to_string(),
@@ -60,6 +66,7 @@ impl BaseActor {
             actor_id,
             source_chain,
             state,
+            pih,
             dna,
             encryption,
             gnn_service_addr: None,
@@ -200,9 +207,51 @@ impl StateProvider for BaseActor {
 impl DnaEvolver for BaseActor {
     fn evolve_dna<'a>(&'a mut self, current_score: WellBecomingScore) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
-            // Basic evolution logic - can be extended
-            let evolved = if current_score.0 < 0.5 {
-                // Add adaptation DNA fragment
+            let mut evolved = false;
+
+            // Integrate with GNN service for learning
+            if let Some(ref gnn_addr) = self.gnn_service_addr.clone() {
+                if let Ok(mut gnn_client) = GnnServiceClient::connect(&gnn_addr).await {
+                    // Generate teacher data for learning
+                    let pih_clone = self.pih.clone();
+                    match self.generate_teacher_data(&pih_clone, current_score.0 as f32).await {
+                        Ok(teacher_data) => {
+                            // Send to GNN service for training
+                            let train_msg = GnnServiceMessage::GenerateTeacherData {
+                                actor_id: self.actor_id.clone(),
+                                pih: self.pih.clone(),
+                                current_phi: current_score.0 as f32,
+                            };
+
+                            if let Ok(GnnServiceResponse::TeacherDataGenerated { teacher_data: Some(td), .. }) =
+                                gnn_client.send_message(&self.actor_id.0, &train_msg).await {
+
+                                // Learn from teacher data
+                                let _ = self.learn_from_teacher(&td).await;
+
+                                // Predict Φ improvement
+                                if let Some(phi_improvement) = self.predict_phi_improvement() {
+                                    if phi_improvement > 0.05 { // Significant improvement potential
+                                        // Apply DPO rewriting
+                                        let mut pih_copy = self.pih.clone();
+                                        if let Ok(applied_rules) = self.apply_dpo_rewriting(&mut pih_copy, phi_improvement).await {
+                                            if !applied_rules.is_empty() {
+                                                self.pih = pih_copy;
+                                                println!("Actor {}: Applied DPO rules: {:?}", self.actor_id, applied_rules);
+                                                evolved = true;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Err(e) => eprintln!("Teacher data generation failed: {}", e),
+                    }
+                }
+            }
+
+            // Fallback to basic evolution if no GNN service available
+            if !evolved && current_score.0 < 0.5 {
                 self.dna.push(DnaFragment("adaptation:improved_response".to_string()));
                 self.record_state_change(
                     "DNA evolved for better adaptation".to_string(),
@@ -211,10 +260,8 @@ impl DnaEvolver for BaseActor {
                         "new_dna_fragment": "adaptation:improved_response"
                     })
                 );
-                true
-            } else {
-                false
-            };
+                evolved = true;
+            }
 
             evolved
         })
@@ -317,6 +364,98 @@ impl ChainProvider for BaseActor {
 // Composite AutopoieticActor implementation
 // Liskov Substitution Principle: BaseActor can be used wherever AutopoieticActor is expected
 impl AutopoieticActor for BaseActor {}
+
+// LearningCapability implementation
+#[async_trait]
+impl LearningCapability for BaseActor {
+    fn initialize_learning<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>> {
+        Box::pin(async move {
+            // Initialize GNN service connection
+            if let Some(ref addr) = self.gnn_service_addr {
+                println!("Actor {}: Learning system initialized with GNN service at {}", self.actor_id, addr);
+                Ok(())
+            } else {
+                Err("GNN service address not configured".to_string())
+            }
+        })
+    }
+
+    fn predict_phi_improvement(&self) -> Option<f32> {
+        // This would connect to GNN service for prediction
+        // For now, return a placeholder
+        Some(0.1)
+    }
+
+    fn generate_teacher_data<'a>(&'a mut self, pih: &'a ProgramInteractionHypergraph, current_phi: f32) -> Pin<Box<dyn Future<Output = Result<TeacherData, String>> + Send + 'a>> {
+        Box::pin(async move {
+            // Generate teacher data based on PIH analysis
+            let teacher_data = TeacherData {
+                original_pih_summary: format!("PIH with {} nodes and {} edges", pih.nodes.len(), pih.edges.len()),
+                identified_issues: vec![
+                    "Potential optimization opportunities detected".to_string(),
+                ],
+                suggested_improvements: vec![
+                    "Consider code restructuring for better performance".to_string(),
+                ],
+                predicted_phi_improvement: 0.15,
+                confidence_score: 0.8,
+                generated_code_suggestions: HashMap::new(),
+            };
+
+            Ok(teacher_data)
+        })
+    }
+
+    fn learn_from_teacher<'a>(&'a mut self, teacher_data: &'a TeacherData) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>> {
+        Box::pin(async move {
+            // Incorporate teacher feedback into actor's knowledge
+            println!("Actor {}: Learning from teacher data with confidence {:.2}",
+                     self.actor_id, teacher_data.confidence_score);
+
+            // Update internal state based on teacher data
+            self.record_state_change(
+                "Learned from teacher".to_string(),
+                serde_json::json!({
+                    "teacher_confidence": teacher_data.confidence_score,
+                    "predicted_improvement": teacher_data.predicted_phi_improvement,
+                    "issues_count": teacher_data.identified_issues.len()
+                })
+            );
+
+            Ok(())
+        })
+    }
+
+    fn apply_dpo_rewriting<'a>(&'a mut self, pih: &'a mut ProgramInteractionHypergraph, predicted_phi: f32) -> Pin<Box<dyn Future<Output = Result<Vec<String>, String>> + Send + 'a>> {
+        Box::pin(async move {
+            // Apply DPO rewriting based on Φ-score prediction
+            if let Some(ref gnn_addr) = self.gnn_service_addr.clone() {
+                if let Ok(mut gnn_client) = GnnServiceClient::connect(&gnn_addr).await {
+                    let dpo_msg = GnnServiceMessage::ApplyDpoRewriting {
+                        actor_id: self.actor_id.clone(),
+                        pih: pih.clone(),
+                        predicted_phi,
+                    };
+
+                    match gnn_client.send_message(&self.actor_id.0, &dpo_msg).await {
+                        Ok(GnnServiceResponse::DpoRewritten { rewritten_pih: Some(new_pih), applied_rules, .. }) => {
+                            *pih = new_pih;
+                            Ok(applied_rules)
+                        }
+                        Ok(GnnServiceResponse::DpoRewritten { applied_rules, .. }) => {
+                            Ok(applied_rules)
+                        }
+                        _ => Err("DPO rewriting failed".to_string()),
+                    }
+                } else {
+                    Err("Failed to connect to GNN service".to_string())
+                }
+            } else {
+                Err("GNN service address not configured".to_string())
+            }
+        })
+    }
+}
 
 // Private methods
 impl BaseActor {

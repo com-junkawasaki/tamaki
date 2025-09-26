@@ -21,6 +21,7 @@ use vm_types::{
     VmTime, EncryptedData
 };
 use vm_source_chain::SourceChain;
+use vm_gnn::{ProgramInteractionHypergraph, TeacherData};
 
 /// Core actor identity interface.
 /// Single Responsibility: Identity management
@@ -131,8 +132,14 @@ pub trait LearningCapability {
     /// Predicts Φ-score improvement for current state
     fn predict_phi_improvement(&self) -> Option<f32>;
 
+    /// Generates teacher data for learning
+    fn generate_teacher_data<'a>(&'a mut self, pih: &'a ProgramInteractionHypergraph, current_phi: f32) -> Pin<Box<dyn Future<Output = Result<TeacherData, String>> + Send + 'a>>;
+
     /// Learns from teacher feedback
-    fn learn_from_teacher<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>>;
+    fn learn_from_teacher<'a>(&'a mut self, teacher_data: &'a TeacherData) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>>;
+
+    /// Applies DPO rewriting based on Φ-score prediction
+    fn apply_dpo_rewriting<'a>(&'a mut self, pih: &'a mut ProgramInteractionHypergraph, predicted_phi: f32) -> Pin<Box<dyn Future<Output = Result<Vec<String>, String>> + Send + 'a>>;
 }
 
 /// Actor factory interface.
