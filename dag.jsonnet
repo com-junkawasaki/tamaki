@@ -35,16 +35,44 @@ local dag = {
                                        'Achieves 78-85% hit rates for similar workloads, 20-35% task reduction.'),
         ]),
       ]),
+      dag.node('Compiler', 'Transforms source code into an optimized PIH representation for execution. ' +
+                            '✅ IMPLEMENTED: Core PIH structures, DPO rules, GNN integration.', [
+        dag.node('PIH_Generator', 'Parses source code into a Program Interaction Hypergraph (PIH) using unified node/edge/incidence structure. ' +
+                                  'Converts computation patterns to tripartite hypergraph representation. ' +
+                                  '✅ IMPLEMENTED: convert_computation_to_pih() function with Event/Flow/Meta edges.'),
+        dag.node('GNN_Engine', 'Analyzes and optimizes the PIH using Graph Neural Networks with unified node/edge/incidence structure. ' +
+                               '✅ IMPLEMENTED: CID computation, bipartite GNN training, rule application.', [
+          dag.node('TaskBoundryDetector', 'Identifies optimal task boundaries within the PIH. ' +
+                                        'Uses GNN to find cuts that balance parallelism vs. overhead.'),
+          dag.node('MetadataPredictor', 'Predicts task metadata (e.g., execution time, memory usage) from PIH subgraphs. ' +
+                                      'GNN regression on graph embeddings for high-precision predictions.'),
+          dag.node('HardwareAffinityAnalyzer', 'Determines the best hardware tile for a PIH subgraph. ' +
+                                             'Learns hardware-specific patterns from PIH structures.'),
+          dag.node('SemanticHasher', 'Computes content-based hashes for PIH subgraphs using unified node/edge/incidence structure. ' +
+                                   'Supports canonicalization and Merkle DAG construction with Blake3 hashing.'),
+          dag.node('DpoRuleEngine', 'Applies DPO rewriting rules with NACs for safe optimizations. ' +
+                                  '✅ IMPLEMENTED: 6 rules - Basic (3) + Advanced (3): Loop fusion, vectorization, parallelization.'),
+          dag.node('GnnTrainingEngine', 'Trains Production-Ready GNN models for optimization prediction. ' +
+                                        '✅ IMPLEMENTED: Dataset pipeline, model quantization, incremental learning, build system integration.'),
+          dag.node('CidSystem', 'Computes Content IDs (CIDs) for all PIH objects using Blake3 hashing and canonicalization. ' +
+                               'Provides Merkle DAG construction and embedding cache management.'),
+        ]),
+      ]),
+      dag.node('VM_Core_Integration', 'Integration layer between PIH compiler and VM runtime. ' +
+                                      '✅ COMPLETED: Full integration with GnnEngine, all tests passing.', [
+        dag.node('PIH_to_DAG_Converter', 'Converts optimized PIH to executable DAG tasks. ' +
+                                         '✅ IMPLEMENTED: convert_pih_to_dag() method.'),
+        dag.node('Optimization_Applier', 'Applies PIH optimizations to VM execution flow. ' +
+                                         '✅ IMPLEMENTED: apply_optimizations() with 6 DPO rules (Basic + Advanced).'),
+        dag.node('GnnEngine', 'Core GNN engine for PIH analysis and optimization. ' +
+                              '✅ IMPLEMENTED: Node embeddings, semantic hashing, rule application.'),
+      ]),
       dag.node('VirtualHardware', 'Simulated heterogeneous hardware components (computing tiles). ' +
                                   'Ring-tree topology with 2-5% small-world shortcuts.', [
         dag.node('CPU_Tile', 'General-purpose computation tile. Arithmetic intensity: 0.8, Memory bandwidth: 0.2.'),
         dag.node('GPU_Tile', 'Tile for highly parallel computations. Arithmetic intensity: 0.9, Memory bandwidth: 0.1.'),
         dag.node('CGRA_FPGA_Tile', 'Tile for reconfigurable computing. 5-15x speedup for hot paths.'),
         dag.node('PIM_Tile', 'Processing-in-Memory tile for data-intensive tasks. 30-50% reduction in memory round trips.'),
-        dag.node('LLM_Tile', 'Specialized hardware for Large Language Model inference and generation. ' +
-                           'Token processing with 256 tensor cores, 500GB/s memory bandwidth for model parameters.'),
-        dag.node('CodeGen_Tile', 'AI-powered code generation and analysis hardware. ' +
-                              '64 specialized cores for AST analysis, 200GB/s bandwidth for code processing.'),
       ]),
       dag.node('VirtualNetwork', 'Simulates the ring-tree topology with small-world shortcuts for inter-tile communication. ' +
                                  '50-70% hop reduction via Watts-Strogatz model (p=0.02, k=4).'),
@@ -57,33 +85,26 @@ local dag = {
       ]),
       dag.node('IO_Interface', 'Interface for communication between the VM and the Host system. ' +
                               'RPC with zero-copy for small messages, RDMA for large blocks.'),
-      dag.node('InformationLifeForm', 'Autopoietic information life forms that maintain their structure and evolve. ' +
-                                     'Self-replicating entities with metabolism, adaptation, and evolutionary mechanisms. ' +
-                                     'Population dynamics with energy-based selection and environmental pressure.', [
-        dag.node('LifeFormManager', 'Manages the ecosystem of information life forms. ' +
-                                   'Handles metabolism cycles, reproduction, and evolutionary selection.'),
-        dag.node('LifeFormPopulation', 'Collection of life forms with generation tracking and environmental fitness. ' +
-                                      'Energy redistribution and population control mechanisms.'),
-        dag.node('IndividualLifeForm', 'Single autopoietic entity with genome, energy, integrity, and adaptation. ' +
-                                      'Self-repair, replication, and communication capabilities.'),
-      ]),
     ]),
   ],
 
   // --- Edges (Data/Control Flow) ---
   // Defines the topological sort for execution.
   edges: [
+    // Compilation Flow
+    dag.edge('SourceCode', 'VM.Compiler.PIH_Generator', 'parse'),
+    dag.edge('VM.Compiler.PIH_Generator', 'VM.Compiler.GNN_Engine', 'analyze_and_optimize'),
+    dag.edge('VM.Compiler.GNN_Engine', 'VM.ExecutionEngine.DataflowRuntime', 'submit_optimized_tasks'),
+
     // Task dispatch flow
     dag.edge('VM.ExecutionEngine.DataflowRuntime.TaskScheduler', 'VM.VirtualHardware.CPU_Tile', 'dispatch_task'),
     dag.edge('VM.ExecutionEngine.DataflowRuntime.TaskScheduler', 'VM.VirtualHardware.GPU_Tile', 'dispatch_task'),
     dag.edge('VM.ExecutionEngine.DataflowRuntime.TaskScheduler', 'VM.VirtualHardware.CGRA_FPGA_Tile', 'dispatch_task'),
     dag.edge('VM.ExecutionEngine.DataflowRuntime.TaskScheduler', 'VM.VirtualHardware.PIM_Tile', 'dispatch_task'),
-    dag.edge('VM.ExecutionEngine.DataflowRuntime.TaskScheduler', 'VM.VirtualHardware.LLM_Tile', 'dispatch_llm_task'),
-    dag.edge('VM.ExecutionEngine.DataflowRuntime.TaskScheduler', 'VM.VirtualHardware.CodeGen_Tile', 'dispatch_codegen_task'),
 
     // Memoization/Caching flow
     dag.edge('VM.ExecutionEngine.DataflowRuntime.MemoizationEngine', 'VM.MemorySystem.ContentAddressableCache', 'lookup/store'),
-    dag.edge('VM.ExecutionEngine.DataflowRuntime', 'VM.ExecutionEngine.DataflowRuntime.MemoizationEngine', 'check_cache_before_scheduling'),
+    dag.edge('VM.ExecutionEngine', 'VM.ExecutionEngine.DataflowRuntime.MemoizationEngine', 'check_cache_before_scheduling'),
 
     // Memory access flow
     dag.edge('VM.VirtualHardware.CPU_Tile', 'VM.MemorySystem.MainMemory', 'memory_access'),
@@ -93,20 +114,10 @@ local dag = {
     // Network communication flow
     dag.edge('VM.VirtualHardware.CPU_Tile', 'VM.VirtualNetwork', 'network_request'),
     dag.edge('VM.VirtualHardware.GPU_Tile', 'VM.VirtualNetwork', 'network_request'),
-    dag.edge('VM.VirtualHardware.CGRA_FPGA_Tile', 'VM.VirtualNetwork', 'network_request'),
-    dag.edge('VM.VirtualHardware.PIM_Tile', 'VM.VirtualNetwork', 'network_request'),
-    dag.edge('VM.VirtualHardware.LLM_Tile', 'VM.VirtualNetwork', 'network_request'),
-    dag.edge('VM.VirtualHardware.CodeGen_Tile', 'VM.VirtualNetwork', 'network_request'),
+    // ... other tiles
 
     // IO flow
     dag.edge('VM.IO_Interface', 'HostSystem', 'io_request/response'),
-
-    // Information Life Form metabolism flow
-    dag.edge('VM.ExecutionEngine', 'VM.InformationLifeForm.LifeFormManager', 'metabolism_trigger'),
-    dag.edge('VM.InformationLifeForm.LifeFormManager', 'VM.InformationLifeForm.LifeFormPopulation', 'population_update'),
-    dag.edge('VM.InformationLifeForm.LifeFormPopulation', 'VM.InformationLifeForm.IndividualLifeForm', 'life_cycle'),
-    dag.edge('VM.InformationLifeForm.IndividualLifeForm', 'VM.LLM_Tile', 'task_generation'),
-    dag.edge('VM.InformationLifeForm.IndividualLifeForm', 'VM.CodeGen_Tile', 'code_evolution'),
   ],
 
   // --- Development Process ---
