@@ -1,0 +1,15 @@
+[package]
+name = "actors-teacher-service"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+async-trait = "0.1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.0", features = ["sync", "macros"] }
+reqwest = { version = "0.12", features = ["json"] }
+vm-types = { path = "../../../vm-types" }
+vm-gnn = { path = "../../../vm-gnn" }
+actors-interfaces = { path = "../../interfaces" }
+actors-core = { path = "../../core" }

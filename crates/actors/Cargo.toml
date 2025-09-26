@@ -1,0 +1,10 @@
+[workspace]
+members = [
+    "interfaces",
+    "core",
+    "implementations/base_actor",
+    "implementations/immune_actor",
+    "implementations/phi_oracle_actor",
+    "services/gnn_service",
+    "services/teacher_service",
+]

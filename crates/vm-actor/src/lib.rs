@@ -110,13 +110,13 @@ pub trait AutopoieticActor {
     ///
     /// Returns encrypted data that can only be decrypted by the requesting actor,
     /// or None if the request is denied.
-    async fn handle_data_request(&mut self, requester: &ActorId, request_type: &str) -> Option<EncryptedData>;
+    fn handle_data_request<'a>(&'a mut self, requester: &'a ActorId, request_type: &'a str) -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<EncryptedData>> + Send + 'a>>;
 
     /// Processes encrypted data received from another actor.
     ///
     /// This method decrypts and processes data that was previously requested
     /// from another actor. Returns the decrypted data or an error.
-    async fn process_encrypted_data(&mut self, sender: &ActorId, encrypted_data: &EncryptedData) -> Result<Vec<u8>, String>;
+    fn process_encrypted_data<'a>(&'a mut self, sender: &'a ActorId, encrypted_data: &'a EncryptedData) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<u8>, String>> + Send + 'a>>;
 }
 
 /// A basic implementation of an Autopoietic Actor.
@@ -317,22 +317,24 @@ impl BaseActor {
     }
 
     /// Handle a data request from another actor.
-    pub async fn handle_data_request(&mut self, requester: &ActorId, request_type: &str) -> Option<EncryptedData> {
-        // Placeholder implementation - in a real system this would check permissions
-        // and provide appropriate data based on the request type
-        match request_type {
-            "phi_score" => {
-                let phi_score = self.calculate_phi();
-                let data = serde_json::to_vec(&phi_score).ok()?;
-                self.encrypt_data(&data).ok()
-            },
-            "actor_state" => {
-                let state = self.get_current_state();
-                let data = serde_json::to_vec(&state).ok()?;
-                self.encrypt_data(&data).ok()
-            },
-            _ => None,
-        }
+    pub fn handle_data_request<'a>(&'a mut self, requester: &'a ActorId, request_type: &'a str) -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<EncryptedData>> + Send + 'a>> {
+        Box::pin(async move {
+            // Placeholder implementation - in a real system this would check permissions
+            // and provide appropriate data based on the request type
+            match request_type {
+                "phi_score" => {
+                    let phi_score = self.calculate_phi();
+                    let data = serde_json::to_vec(&phi_score).ok()?;
+                    self.encrypt_data(&data).ok()
+                },
+                "actor_state" => {
+                    let state = self.get_current_state();
+                    let data = serde_json::to_vec(&state).ok()?;
+                    self.encrypt_data(&data).ok()
+                },
+                _ => None,
+            }
+        })
     }
 
     /// Process encrypted data from another actor.
