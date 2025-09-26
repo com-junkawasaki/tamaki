@@ -1,5 +1,5 @@
 [package]
-name = "vm_types"
+name = "vm-types"
 version = "0.1.0"
 edition = "2021"
 description = "Shared type definitions for the Digital Computing System VM"
@@ -10,3 +10,10 @@ name = "vm_types"
 path = "src/lib.rs"
 
 [dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+blake3 = "1.5"
+base64 = "0.21"
+bs58 = "0.5"
+aes-gcm = "0.10"
+rand = "0.8"

@@ -2,7 +2,7 @@
 resolver = "2" # Use the edition 2021 resolver
 members = [
     # --- 1. Foundational Crates ---
-    "crates/vm_types",
+    "crates/vm-types",
     "crates/vm-meta-dna",
     "crates/vm-dht",
     "crates/vm-source-chain",

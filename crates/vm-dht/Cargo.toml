@@ -7,7 +7,5 @@ edition = "2021"
 vm-types = { path = "../vm-types" }
 vm-actor = { path = "../vm-actor" }
 serde = { version = "1.0", features = ["derive"] }
-rand = "0.8"
-tokio = { version = "1.0", features = ["sync", "macros", "rt"] }
-async-trait = "0.1"
-libp2p = { version = "0.53", features = ["kad", "gossipsub", "tcp", "noise", "yamux"] }
+serde_json = "1.0"
+tokio = { version = "1.0", features = ["sync"] }
