@@ -45,13 +45,13 @@ pub struct GnnTrainingOutput {
 /// GNN model with training capabilities.
 /// Note: This is a simplified implementation without full autodiff support.
 /// For production use, implement proper gradient computation.
-pub struct GnnTrainer<B: Backend> {
+pub struct GnnTrainer<B: Backend + Send + Sync + 'static> {
     model: GnnModel<B>,
     device: B::Device,
     config: TrainingConfig,
 }
 
-impl<B: Backend<FloatElem = f32>> GnnTrainer<B> {
+impl<B: Backend<FloatElem = f32> + Send + Sync + 'static> GnnTrainer<B> {
     /// Create a new GNN trainer.
     pub fn new(config: TrainingConfig, device: B::Device) -> Self {
         let model_config = GnnConfig::with_dims(64, 128, 1); // Output dim = 1 for Φ-score prediction

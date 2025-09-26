@@ -53,6 +53,11 @@ impl SourceChain {
         }
     }
 
+    /// Returns the number of entries in the source chain.
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
     /// Appends a new entry to the source chain.
     ///
     /// This is the only way to modify the chain. The new entry is linked

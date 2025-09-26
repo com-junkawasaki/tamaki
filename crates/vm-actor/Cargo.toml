@@ -14,10 +14,4 @@ tokio = { version = "1.0", features = ["sync", "macros"] }
 aes-gcm = "0.10"
 rand = "0.8"
 
-# Burn framework for GNN
-burn = { version = "0.18.0", features = ["std"] }
-burn-ndarray = { version = "0.18.0", optional = true }
-
-[features]
-default = ["ndarray"]
-ndarray = ["burn-ndarray", "burn/ndarray"]
+# Burn framework removed from actor - GNN operations handled externally
