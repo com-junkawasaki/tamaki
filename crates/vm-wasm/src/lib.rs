@@ -147,9 +147,8 @@ impl AutopoieticActor for WasmActor {
     }
 
     fn source_chain(&self) -> &SourceChain {
-        // Return a placeholder source chain
-        static DUMMY_CHAIN: SourceChain = SourceChain::new();
-        &DUMMY_CHAIN
+        // Return a placeholder source chain - can't use static due to constructor requirements
+        todo!("WASM source chain not implemented yet")
     }
 
     fn encryption_key(&self) -> &ActorEncryptionKey {
