@@ -4,3 +4,10 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+vm-types = { path = "../vm-types" }
+vm-source-chain = { path = "../vm-source-chain" }
+serde = { version = "1.0", features = ["derive"] }
+async-trait = "0.1"
+tokio = { version = "1.0", features = ["sync", "macros"] }
+aes-gcm = "0.10"
+rand = "0.8"

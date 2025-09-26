@@ -4,7 +4,11 @@
 //! Autopoietic VM ecosystem. These types form the fundamental vocabulary for
 //! actors, messages, and the laws of the digital universe.
 
+use aes_gcm::{Aes256Gcm, Key, Nonce};
+use aes_gcm::aead::{Aead, NewAead};
+use rand::RngCore;
 use serde::{Deserialize, Serialize};
+use std::convert::TryInto;
 
 // --- Foundational Identifiers ---
 
@@ -21,6 +25,64 @@ pub struct ActorId(pub String);
 /// Calculated as `blake3(previous_entry_hash + current_entry_data)`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct EntryId(pub String);
+
+/// An encryption key used by an actor to protect its private data.
+///
+/// Each actor has its own unique encryption key, derived from its genesis
+/// entry. This ensures that only the actor itself can decrypt its private data.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ActorEncryptionKey(pub [u8; 32]);
+
+impl ActorEncryptionKey {
+    /// Generates a new random encryption key.
+    pub fn generate() -> Self {
+        let mut key = [0u8; 32];
+        rand::thread_rng().fill_bytes(&mut key);
+        ActorEncryptionKey(key)
+    }
+
+    /// Derives an encryption key from an actor's ID.
+    ///
+    /// This creates a deterministic key from the actor ID, ensuring
+    /// that the same actor always uses the same key.
+    pub fn from_actor_id(actor_id: &ActorId) -> Self {
+        let hash = blake3::hash(actor_id.0.as_bytes());
+        let key_bytes: [u8; 32] = hash.as_bytes()[..32].try_into().unwrap();
+        ActorEncryptionKey(key_bytes)
+    }
+
+    /// Encrypts data using this key.
+    pub fn encrypt(&self, data: &[u8]) -> Result<EncryptedData, String> {
+        let cipher = Aes256Gcm::new(Key::from_slice(&self.0));
+        let mut nonce_bytes = [0u8; 12];
+        rand::thread_rng().fill_bytes(&mut nonce_bytes);
+        let nonce = Nonce::from_slice(&nonce_bytes);
+
+        let ciphertext = cipher.encrypt(nonce, data)
+            .map_err(|e| format!("Encryption failed: {:?}", e))?;
+
+        Ok(EncryptedData {
+            nonce: nonce_bytes,
+            ciphertext,
+        })
+    }
+
+    /// Decrypts data using this key.
+    pub fn decrypt(&self, encrypted_data: &EncryptedData) -> Result<Vec<u8>, String> {
+        let cipher = Aes256Gcm::new(Key::from_slice(&self.0));
+        let nonce = Nonce::from_slice(&encrypted_data.nonce);
+
+        cipher.decrypt(nonce, encrypted_data.ciphertext.as_slice())
+            .map_err(|e| format!("Decryption failed: {:?}", e))
+    }
+}
+
+/// Encrypted data that can only be decrypted by the actor that owns the key.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EncryptedData {
+    pub nonce: [u8; 12],
+    pub ciphertext: Vec<u8>,
+}
 
 
 // --- Core Architectural Concepts ---

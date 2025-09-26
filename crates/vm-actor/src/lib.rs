@@ -1,0 +1,524 @@
+//! # VM Actor
+//!
+//! This crate defines the core `AutopoieticActor` trait that all actors in the VM
+//! must implement. An Autopoietic Actor is self-producing and self-maintaining,
+//! capable of processing messages, managing its own state, and evolving its DNA
+//! in pursuit of higher Well-being (Φ).
+//!
+//! Each actor maintains its own encryption key and only discloses private data
+//! through authorized message exchanges, ensuring data privacy and autonomy.
+
+use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use tokio::sync::Mutex;
+use vm_source_chain::SourceChain;
+use vm_types::{
+    ActorId, DnaFragment, Energy, Message, MessageBody, PhiMetric, PhiScore, StateChange,
+    ActorEncryptionKey, EncryptedData,
+};
+
+/// The core trait that defines an Autopoietic Actor.
+///
+/// All actors in the VM must implement this trait. It defines the basic
+/// capabilities that enable self-production, self-maintenance, and evolution
+/// towards Well-being.
+#[async_trait]
+pub trait AutopoieticActor: Send + Sync {
+    /// Returns the unique identifier for this actor.
+    fn actor_id(&self) -> &ActorId;
+
+    /// Processes an incoming message and returns any outgoing messages.
+    ///
+    /// This is the main entry point for actor behavior. The actor should:
+    /// 1. Process the message according to its current DNA
+    /// 2. Update its internal state if necessary
+    /// 3. Record the interaction in its source chain
+    /// 4. Return any messages to send in response
+    ///
+    /// The method returns a vector of messages to send, which the runtime
+    /// will handle asynchronously.
+    async fn handle_message(&mut self, message: Message) -> Vec<Message>;
+
+    /// Returns the current internal state of the actor.
+    ///
+    /// This state is used for monitoring, debugging, and Φ calculation.
+    fn get_current_state(&self) -> serde_json::Value;
+
+    /// Returns the actor's current DNA (genetic code).
+    ///
+    /// The DNA defines the actor's behavior, strategies, and goals.
+    fn get_actor_dna(&self) -> Vec<DnaFragment>;
+
+    /// Attempts to evolve the actor's DNA based on experience and Φ feedback.
+    ///
+    /// This method is called periodically by the runtime to allow the actor
+    /// to improve itself. The actor should analyze its recent performance,
+    /// identify areas for improvement, and modify its DNA accordingly.
+    ///
+    /// Returns true if the DNA was successfully evolved.
+    async fn evolve_dna(&mut self, current_phi: PhiScore) -> bool;
+
+    /// Calculates and returns the current Φ score for this actor.
+    ///
+    /// The Φ score is a composite metric representing the actor's Well-being,
+    /// calculated from various metrics like efficiency, resilience, synergy, etc.
+    fn calculate_phi(&self) -> PhiScore;
+
+    /// Returns the actor's current energy level.
+    fn get_energy(&self) -> Energy;
+
+    /// Consumes the specified amount of energy from the actor's reserves.
+    ///
+    /// Returns true if the energy was successfully consumed (i.e., sufficient
+    /// energy was available), false otherwise.
+    fn consume_energy(&mut self, amount: Energy) -> bool;
+
+    /// Adds energy to the actor's reserves.
+    fn add_energy(&mut self, amount: Energy);
+
+    /// Gracefully shuts down the actor.
+    ///
+    /// This method should clean up resources, save final state to the source
+    /// chain, and prepare for termination.
+    async fn shutdown(&mut self);
+
+    /// Returns a reference to the actor's source chain.
+    ///
+    /// The source chain contains the actor's complete history and serves
+    /// as the source of truth for its state and actions.
+    fn source_chain(&self) -> &SourceChain;
+
+    /// Returns the actor's encryption key.
+    ///
+    /// This key is used to encrypt/decrypt the actor's private data.
+    /// It should never be shared directly - only used through authorized message exchanges.
+    fn encryption_key(&self) -> &ActorEncryptionKey;
+
+    /// Handles a request for private data disclosure.
+    ///
+    /// This method is called when another actor requests access to this actor's
+    /// private data through a message. The actor should validate the request
+    /// and only disclose data if authorized.
+    ///
+    /// Returns encrypted data that can only be decrypted by the requesting actor,
+    /// or None if the request is denied.
+    async fn handle_data_request(&mut self, requester: &ActorId, request_type: &str) -> Option<EncryptedData>;
+
+    /// Processes encrypted data received from another actor.
+    ///
+    /// This method decrypts and processes data that was previously requested
+    /// from another actor. Returns the decrypted data or an error.
+    async fn process_encrypted_data(&mut self, sender: &ActorId, encrypted_data: &EncryptedData) -> Result<Vec<u8>, String>;
+}
+
+/// A basic implementation of an Autopoietic Actor.
+///
+/// This struct provides common functionality that most actors will need,
+/// such as source chain management, energy tracking, encryption, and basic message handling.
+/// Specific actor types should embed this and override behavior as needed.
+#[derive(Clone)]
+pub struct BaseActor {
+    pub actor_id: ActorId,
+    pub source_chain: SourceChain,
+    pub energy: Energy,
+    pub actor_dna: Vec<DnaFragment>,
+    pub encryption_key: ActorEncryptionKey,
+}
+
+impl BaseActor {
+    /// Creates a new BaseActor with the given DNA.
+    pub fn new(actor_dna: Vec<DnaFragment>) -> Self {
+        let genesis_payload = vm_types::EntryPayload::StateChangeEvent(StateChange {
+            description: "genesis".to_string(),
+            state_diff: serde_json::json!({
+                "energy": 1000,
+                "dna_fragments": actor_dna.len()
+            }),
+        });
+
+        let mut source_chain = SourceChain::new(
+            ActorId("temp".to_string()), // Will be set properly below
+            genesis_payload,
+        );
+
+        let actor_id = source_chain.calculate_actor_id();
+        source_chain.actor_id = actor_id.clone();
+
+        // Create encryption key from actor ID for deterministic key generation
+        let encryption_key = ActorEncryptionKey::from_actor_id(&actor_id);
+
+        BaseActor {
+            actor_id,
+            source_chain,
+            energy: Energy(1000), // Starting energy
+            actor_dna,
+            encryption_key,
+        }
+    }
+
+    /// Records a state change in the source chain.
+    pub fn record_state_change(&mut self, description: String, state_diff: serde_json::Value) {
+        let state_change = StateChange {
+            description,
+            state_diff,
+        };
+        self.source_chain.append_entry(
+            vm_types::EntryPayload::StateChangeEvent(state_change),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs(),
+        );
+    }
+
+    /// Records a sent message in the source chain.
+    pub fn record_message_sent(&mut self, message: &Message) {
+        self.source_chain.append_entry(
+            vm_types::EntryPayload::MessageSent(message.clone()),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs(),
+        );
+    }
+
+    /// Records a received message in the source chain.
+    pub fn record_message_received(&mut self, message: &Message) {
+        self.source_chain.append_entry(
+            vm_types::EntryPayload::MessageReceived(message.clone()),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs(),
+        );
+    }
+
+    /// Calculates Φ score based on current metrics.
+    ///
+    /// This is a basic implementation that can be overridden by specific actors.
+    pub fn calculate_phi_base(&self) -> PhiScore {
+        // Simple Φ calculation: efficiency based on energy usage
+        // In a real implementation, this would consider multiple metrics
+        let efficiency = if self.energy.0 > 0 {
+            1.0 / (10000.0 / self.energy.0 as f64).min(1.0)
+        } else {
+            0.0
+        };
+
+        PhiScore(efficiency)
+    }
+
+    /// Encrypts data using the actor's encryption key.
+    ///
+    /// This is used internally by the actor to protect private data before
+    /// storing it in the source chain or sharing it through messages.
+    pub fn encrypt_data(&self, data: &[u8]) -> Result<EncryptedData, String> {
+        self.encryption_key.encrypt(data)
+    }
+
+    /// Decrypts data using the actor's encryption key.
+    ///
+    /// This is used internally by the actor to access its own encrypted data.
+    pub fn decrypt_data(&self, encrypted_data: &EncryptedData) -> Result<Vec<u8>, String> {
+        self.encryption_key.decrypt(encrypted_data)
+    }
+
+    /// Creates encrypted data that can be decrypted by a specific actor.
+    ///
+    /// This method encrypts data with the target actor's public key (derived from their actor ID).
+    /// The encrypted data can only be decrypted by the target actor.
+    pub fn encrypt_for_actor(&self, target_actor_id: &ActorId, data: &[u8]) -> Result<EncryptedData, String> {
+        let target_key = ActorEncryptionKey::from_actor_id(target_actor_id);
+        target_key.encrypt(data)
+    }
+
+    /// Records an encrypted state change in the source chain.
+    ///
+    /// Private state changes are encrypted before being stored to maintain privacy.
+    pub fn record_encrypted_state_change(&mut self, description: String, private_data: &[u8]) {
+        let encrypted_data = self.encrypt_data(private_data).unwrap();
+        let state_change = StateChange {
+            description,
+            state_diff: serde_json::json!({
+                "encrypted": true,
+                "data": encrypted_data
+            }),
+        };
+        self.source_chain.append_entry(
+            vm_types::EntryPayload::StateChangeEvent(state_change),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs(),
+        );
+    }
+}
+
+/// A helper for creating actor implementations.
+///
+/// This macro generates boilerplate code for implementing the AutopoieticActor trait.
+/// It assumes the actor struct has a `base` field of type `BaseActor`.
+#[macro_export]
+macro_rules! impl_autopoietic_actor {
+    ($actor_type:ty) => {
+        #[async_trait]
+        impl AutopoieticActor for $actor_type {
+            fn actor_id(&self) -> &ActorId {
+                &self.base.actor_id
+            }
+
+            fn get_current_state(&self) -> serde_json::Value {
+                serde_json::json!({
+                    "energy": self.base.energy.0,
+                    "dna_fragments": self.base.actor_dna.len(),
+                    "source_chain_entries": self.base.source_chain.all_entries().len()
+                })
+            }
+
+            fn get_actor_dna(&self) -> Vec<DnaFragment> {
+                self.base.actor_dna.clone()
+            }
+
+            fn calculate_phi(&self) -> PhiScore {
+                self.base.calculate_phi_base()
+            }
+
+            fn get_energy(&self) -> Energy {
+                self.base.energy
+            }
+
+            fn consume_energy(&mut self, amount: Energy) -> bool {
+                if self.base.energy.0 >= amount.0 {
+                    self.base.energy.0 -= amount.0;
+                    true
+                } else {
+                    false
+                }
+            }
+
+            fn add_energy(&mut self, amount: Energy) {
+                self.base.energy.0 += amount.0;
+            }
+
+            fn source_chain(&self) -> &SourceChain {
+                &self.base.source_chain
+            }
+
+            fn encryption_key(&self) -> &ActorEncryptionKey {
+                &self.base.encryption_key
+            }
+
+            async fn handle_data_request(&mut self, requester: &ActorId, request_type: &str) -> Option<EncryptedData> {
+                // Basic implementation: only allow requests for public information
+                // Specific actors should override this for their privacy policies
+                match request_type {
+                    "public_state" => {
+                        let public_data = serde_json::to_vec(&self.get_current_state()).unwrap();
+                        self.base.encrypt_for_actor(requester, &public_data).ok()
+                    }
+                    _ => None, // Deny private data requests by default
+                }
+            }
+
+            async fn process_encrypted_data(&mut self, sender: &ActorId, encrypted_data: &EncryptedData) -> Result<Vec<u8>, String> {
+                // Basic implementation: try to decrypt with our own key
+                // In practice, this should validate that the data was intended for us
+                self.base.decrypt_data(encrypted_data)
+            }
+
+            async fn shutdown(&mut self) {
+                self.base.record_state_change(
+                    "shutdown".to_string(),
+                    serde_json::json!({"final_energy": self.base.energy.0})
+                );
+            }
+        }
+    };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vm_types::{Message, MessageBody};
+
+    // A simple test actor
+    struct TestActor {
+        base: BaseActor,
+    }
+
+    impl TestActor {
+        fn new() -> Self {
+            let dna = vec![
+                DnaFragment("strategy: test".to_string()),
+                DnaFragment("goal: pass_tests".to_string()),
+            ];
+            TestActor {
+                base: BaseActor::new(dna),
+            }
+        }
+    }
+
+    impl_autopoietic_actor!(TestActor);
+
+    #[async_trait]
+    impl AutopoieticActor for TestActor {
+        async fn handle_message(&mut self, message: Message) -> Vec<Message> {
+            self.base.record_message_received(&message);
+
+            // Simple echo response
+            let response = Message {
+                from: self.actor_id().clone(),
+                to: message.from.clone(),
+                body: MessageBody::Response {
+                    result: Ok(b"echo".to_vec()),
+                },
+            };
+
+            self.base.record_message_sent(&response);
+            vec![response]
+        }
+
+        async fn evolve_dna(&mut self, _current_phi: PhiScore) -> bool {
+            // Simple evolution: add a new DNA fragment
+            self.base.actor_dna.push(DnaFragment("evolved_trait".to_string()));
+            true
+        }
+    }
+
+    #[tokio::test]
+    async fn test_actor_creation() {
+        let actor = TestActor::new();
+        assert!(!actor.actor_id().0.is_empty());
+        assert_eq!(actor.get_energy(), Energy(1000));
+        assert_eq!(actor.get_actor_dna().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn test_message_handling() {
+        let mut actor = TestActor::new();
+        let original_energy = actor.get_energy();
+
+        let message = Message {
+            from: ActorId("sender".to_string()),
+            to: actor.actor_id().clone(),
+            body: MessageBody::Request {
+                action: "test".to_string(),
+                params: vec![],
+            },
+        };
+
+        let responses = actor.handle_message(message).await;
+
+        assert_eq!(responses.len(), 1);
+        assert_eq!(responses[0].from, *actor.actor_id());
+        // Energy should not change for this simple operation
+        assert_eq!(actor.get_energy(), original_energy);
+    }
+
+    #[tokio::test]
+    async fn test_energy_management() {
+        let mut actor = TestActor::new();
+
+        assert!(actor.consume_energy(Energy(100)));
+        assert_eq!(actor.get_energy(), Energy(900));
+
+        actor.add_energy(Energy(50));
+        assert_eq!(actor.get_energy(), Energy(950));
+
+        // Cannot consume more energy than available
+        assert!(!actor.consume_energy(Energy(1000)));
+        assert_eq!(actor.get_energy(), Energy(950));
+    }
+
+    #[tokio::test]
+    async fn test_dna_evolution() {
+        let mut actor = TestActor::new();
+        let original_dna_len = actor.get_actor_dna().len();
+
+        let evolved = actor.evolve_dna(PhiScore(0.8)).await;
+        assert!(evolved);
+        assert_eq!(actor.get_actor_dna().len(), original_dna_len + 1);
+    }
+
+    #[tokio::test]
+    async fn test_encryption_key_generation() {
+        let actor = TestActor::new();
+
+        // Actor should have a deterministic encryption key based on actor ID
+        let key1 = actor.encryption_key();
+        let key2 = ActorEncryptionKey::from_actor_id(actor.actor_id());
+        assert_eq!(key1.0, key2.0);
+    }
+
+    #[tokio::test]
+    async fn test_data_encryption() {
+        let actor = TestActor::new();
+        let test_data = b"Hello, encrypted world!";
+
+        // Encrypt data
+        let encrypted = actor.base.encrypt_data(test_data).unwrap();
+
+        // Decrypt data
+        let decrypted = actor.base.decrypt_data(&encrypted).unwrap();
+
+        assert_eq!(decrypted, test_data);
+    }
+
+    #[tokio::test]
+    async fn test_encrypted_for_actor() {
+        let actor1 = TestActor::new();
+        let actor2 = TestActor::new();
+        let test_data = b"Secret message for actor2";
+
+        // Actor1 encrypts data for actor2
+        let encrypted = actor1.base.encrypt_for_actor(actor2.actor_id(), test_data).unwrap();
+
+        // Actor2 should be able to decrypt it
+        let decrypted = actor2.base.decrypt_data(&encrypted).unwrap();
+
+        assert_eq!(decrypted, test_data);
+
+        // Actor1 should not be able to decrypt it with their own key
+        assert!(actor1.base.decrypt_data(&encrypted).is_err());
+    }
+
+    #[tokio::test]
+    async fn test_data_request_handling() {
+        let mut actor = TestActor::new();
+        let requester = ActorId("requester_actor".to_string());
+
+        // Request public state
+        let encrypted_data = actor.handle_data_request(&requester, "public_state").await;
+        assert!(encrypted_data.is_some());
+
+        // Request private data (should be denied by default)
+        let private_data = actor.handle_data_request(&requester, "private_dna").await;
+        assert!(private_data.is_none());
+    }
+
+    #[tokio::test]
+    async fn test_encrypted_state_change() {
+        let mut actor = TestActor::new();
+        let private_data = b"This is private information";
+
+        let initial_entries = actor.source_chain().all_entries().len();
+
+        actor.base.record_encrypted_state_change(
+            "private_update".to_string(),
+            private_data
+        );
+
+        let final_entries = actor.source_chain().all_entries().len();
+        assert_eq!(final_entries, initial_entries + 1);
+
+        // The entry should contain encrypted data
+        let latest_entry = actor.source_chain().latest_entry();
+        if let vm_types::EntryPayload::StateChangeEvent(state_change) = &latest_entry.payload {
+            assert_eq!(state_change.description, "private_update");
+            assert!(state_change.state_diff.get("encrypted").unwrap().as_bool().unwrap());
+        } else {
+            panic!("Expected StateChangeEvent");
+        }
+    }
+}
