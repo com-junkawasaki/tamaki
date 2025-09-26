@@ -42,26 +42,31 @@ pub mod cid;
 // DPO (Double Pushout) rewriting rules module
 pub mod dpo;
 
-// GNN (Graph Neural Network) features and training module
+// GNN (Graph Neural Network) features and training module (DEPRECATED)
 pub mod gnn;
 
 // Hardware-specific optimization features module
 pub mod hardware;
 
-// Production training system module
+// Training system for GNN
 pub mod training;
 
-// Synthetic data generation module
+// Synthetic data generation module (DEPRECATED)
 pub mod synthesis;
+
+// `burn`-based GNN model
+pub mod model;
 
 // Re-export all public items from submodules for convenient access
 pub use crate::core::*;
 pub use crate::cid::*;
 pub use crate::dpo::*;
-pub use crate::gnn::*;
+// pub use crate::gnn::*; // Deprecated
 pub use crate::hardware::*;
+// pub use crate::training::*; // Deprecated
+// pub use crate::synthesis::*; // Deprecated
 pub use crate::training::*;
-pub use crate::synthesis::*;
+pub use crate::model::*;
 
 /// Convert computation patterns to Program Interaction Hypergraph.
 /// This function creates a PIH representation from basic computation elements.

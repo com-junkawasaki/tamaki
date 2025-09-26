@@ -59,6 +59,8 @@ pub enum SchedulingPolicy {
     PowerEfficient,
     /// Deadline aware: prioritize tasks with deadlines
     DeadlineAware,
+    /// Well-becoming optimized: prioritize tasks with a high wellBecomingScore
+    WellBecomingOptimized,
 }
 
 impl HardwareAwareScheduler {
@@ -108,6 +110,12 @@ impl HardwareAwareScheduler {
                 // Select tile with lowest latency for deadline-critical tasks
                 suitable_tiles.iter().min_by_key(|tile| (tile.characteristics.current_load * 1000.0) as i32).copied()
             }
+            SchedulingPolicy::WellBecomingOptimized => {
+                // This policy prioritizes tasks with high scores, but hardware selection
+                // should still be efficient. For now, we'll use a performance-oriented
+                // approach for the selected high-score tasks.
+                suitable_tiles.iter().max_by_key(|tile| tile.characteristics.compute_units).copied()
+            }
         }
     }
 
@@ -142,7 +150,22 @@ impl HardwareAwareScheduler {
         let mut order = Vec::new();
 
         // Simple topological sort (in practice, use more sophisticated algorithms)
-        for task_id in dag.get_all_task_ids() {
+        let mut tasks: Vec<_> = dag.get_all_tasks().collect();
+
+        // If the policy is WellBecomingOptimized, sort tasks by their score before topological sort.
+        if let SchedulingPolicy::WellBecomingOptimized = self.scheduling_policy {
+            tasks.sort_by(|a, b| {
+                // Assuming Task has a well_becoming_score field.
+                // We will add this field to vm-types later.
+                let score_a = a.well_becoming_score.unwrap_or(0.0);
+                let score_b = b.well_becoming_score.unwrap_or(0.0);
+                score_b.partial_cmp(&score_a).unwrap_or(std::cmp::Ordering::Equal)
+            });
+        }
+        
+        let task_ids: Vec<_> = tasks.iter().map(|t| t.id).collect();
+
+        for &task_id in &task_ids {
             if !visited.contains(&task_id) {
                 self.dfs_visit(task_id, dag, &mut visited, &mut order);
             }

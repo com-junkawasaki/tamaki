@@ -14,9 +14,9 @@ use std::sync::Arc;
 use tokio::sync::Mutex;
 use vm_source_chain::SourceChain;
 use vm_types::{
-    ActorId, DnaFragment, Energy, Message, MessageBody, PhiMetric, PhiScore, StateChange,
+    ActorId, DnaFragment, Gen, Message, MessageBody, WellBecomingScore, StateChange,
     ActorEncryptionKey, EncryptedData, VmTime, BASE_LIFESPAN_IN_NANOS,
-    CognitiveGraph, GnnCore, GnnFeatures,
+    CognitiveGraph, GnnCore, GnnFeatures, LifecycleStatus,
 };
 use vm_gnn::{ProgramInteractionHypergraph, DpoRule, NegativeApplicationCondition};
 
@@ -59,25 +59,25 @@ pub trait AutopoieticActor: Send + Sync {
     /// identify areas for improvement, and modify its DNA accordingly.
     ///
     /// Returns true if the DNA was successfully evolved.
-    async fn evolve_dna(&mut self, current_phi: PhiScore) -> bool;
+    async fn evolve_dna(&mut self, current_score: WellBecomingScore) -> bool;
 
-    /// Calculates and returns the current Φ score for this actor.
+    /// Calculates and returns the current WellBecomingScore for this actor.
     ///
-    /// The Φ score is a composite metric representing the actor's Well-becoming,
-    /// calculated from various metrics like efficiency, resilience, synergy, etc.
-    fn calculate_phi(&self) -> PhiScore;
+    /// The WellBecomingScore is a composite metric representing the actor's contribution
+    /// to the Well-becoming of the whole.
+    fn calculate_well_becoming_score(&self) -> WellBecomingScore;
 
-    /// Returns the actor's current energy level.
-    fn get_energy(&self) -> Energy;
+    /// Returns the actor's current gen level.
+    fn get_gen(&self) -> Gen;
 
-    /// Consumes the specified amount of energy from the actor's reserves.
+    /// Consumes the specified amount of gen from the actor's reserves.
     ///
-    /// Returns true if the energy was successfully consumed (i.e., sufficient
-    /// energy was available), false otherwise.
-    fn consume_energy(&mut self, amount: Energy) -> bool;
+    /// Returns true if the gen was successfully consumed (i.e., sufficient
+    /// gen was available), false otherwise.
+    fn consume_gen(&mut self, amount: Gen) -> bool;
 
-    /// Adds energy to the actor's reserves.
-    fn add_energy(&mut self, amount: Energy);
+    /// Adds gen to the actor's reserves.
+    fn add_gen(&mut self, amount: Gen);
 
     /// Gracefully shuts down the actor.
     ///
@@ -129,7 +129,8 @@ pub trait AutopoieticActor: Send + Sync {
 pub struct BaseActor {
     pub actor_id: ActorId,
     pub source_chain: SourceChain,
-    pub energy: Energy,
+    pub gen: Gen,
+    pub lifecycle: LifecycleStatus,
     pub actor_dna: Vec<DnaFragment>,
     pub encryption_key: ActorEncryptionKey,
     pub birth_tick: VmTime,
@@ -153,7 +154,7 @@ impl BaseActor {
         let genesis_payload = vm_types::EntryPayload::StateChangeEvent(StateChange {
             description: "genesis".to_string(),
             state_diff: serde_json::json!({
-                "energy": 1000,
+                "gen": 1000,
                 "dna_fragments": actor_dna.len()
             }),
         });
@@ -198,7 +199,8 @@ impl BaseActor {
         BaseActor {
             actor_id,
             source_chain,
-            energy: Energy(1000), // Starting energy
+            gen: Gen(1000), // Starting gen
+            lifecycle: LifecycleStatus::Generation,
             actor_dna,
             encryption_key,
             birth_tick: birth_time,
@@ -246,19 +248,19 @@ impl BaseActor {
         );
     }
 
-    /// Calculates Φ score based on current metrics.
+    /// Calculates WellBecomingScore based on current metrics.
     ///
     /// This is a basic implementation that can be overridden by specific actors.
-    pub fn calculate_phi_base(&self) -> PhiScore {
-        // Simple Φ calculation: efficiency based on energy usage
+    pub fn calculate_well_becoming_score_base(&self) -> WellBecomingScore {
+        // Simple calculation: efficiency based on gen usage
         // In a real implementation, this would consider multiple metrics
-        let efficiency = if self.energy.0 > 0 {
-            1.0 / (10000.0 / self.energy.0 as f64).min(1.0)
+        let efficiency = if self.gen.0 > 0 {
+            1.0 / (10000.0 / self.gen.0 as f64).min(1.0)
         } else {
             0.0
         };
 
-        PhiScore(efficiency)
+        WellBecomingScore(efficiency)
     }
 
     /// Encrypts data using the actor's encryption key.
@@ -322,7 +324,8 @@ macro_rules! impl_autopoietic_actor {
 
             fn get_current_state(&self) -> serde_json::Value {
                 serde_json::json!({
-                    "energy": self.base.energy.0,
+                    "gen": self.base.gen.0,
+                    "lifecycle": self.base.lifecycle,
                     "dna_fragments": self.base.actor_dna.len(),
                     "source_chain_entries": self.base.source_chain.all_entries().len(),
                     "birth_tick": self.base.birth_tick.0,
@@ -334,25 +337,25 @@ macro_rules! impl_autopoietic_actor {
                 self.base.actor_dna.clone()
             }
 
-            fn calculate_phi(&self) -> PhiScore {
-                self.base.calculate_phi_base()
+            fn calculate_well_becoming_score(&self) -> WellBecomingScore {
+                self.base.calculate_well_becoming_score_base()
             }
 
-            fn get_energy(&self) -> Energy {
-                self.base.energy
+            fn get_gen(&self) -> Gen {
+                self.base.gen
             }
 
-            fn consume_energy(&mut self, amount: Energy) -> bool {
-                if self.base.energy.0 >= amount.0 {
-                    self.base.energy.0 -= amount.0;
+            fn consume_gen(&mut self, amount: Gen) -> bool {
+                if self.base.gen.0 >= amount.0 {
+                    self.base.gen.0 -= amount.0;
                     true
                 } else {
                     false
                 }
             }
 
-            fn add_energy(&mut self, amount: Energy) {
-                self.base.energy.0 += amount.0;
+            fn add_gen(&mut self, amount: Gen) {
+                self.base.gen.0 += amount.0;
             }
 
             fn source_chain(&self) -> &SourceChain {
@@ -396,7 +399,7 @@ macro_rules! impl_autopoietic_actor {
             async fn shutdown(&mut self) {
                 self.base.record_state_change(
                     "shutdown".to_string(),
-                    serde_json::json!({"final_energy": self.base.energy.0})
+                    serde_json::json!({"final_gen": self.base.gen.0})
                 );
             }
         }
@@ -643,7 +646,7 @@ mod tests {
             }
         }
 
-        async fn evolve_dna(&mut self, _current_phi: PhiScore) -> bool {
+        async fn evolve_dna(&mut self, _current_score: WellBecomingScore) -> bool {
             // Simple evolution: add a new DNA fragment
             self.base.actor_dna.push(DnaFragment("evolved_trait".to_string()));
             true
@@ -654,14 +657,14 @@ mod tests {
     async fn test_actor_creation() {
         let actor = TestActor::new();
         assert!(!actor.actor_id().0.is_empty());
-        assert_eq!(actor.get_energy(), Energy(1000));
+        assert_eq!(actor.get_gen(), Gen(1000));
         assert_eq!(actor.get_actor_dna().len(), 2);
     }
 
     #[tokio::test]
     async fn test_message_handling() {
         let mut actor = TestActor::new();
-        let original_energy = actor.get_energy();
+        let original_gen = actor.get_gen();
 
         let message = Message {
             from: ActorId("sender".to_string()),
@@ -676,23 +679,23 @@ mod tests {
 
         assert_eq!(responses.len(), 1);
         assert_eq!(responses[0].from, *actor.actor_id());
-        // Energy should not change for this simple operation
-        assert_eq!(actor.get_energy(), original_energy);
+        // Gen should not change for this simple operation
+        assert_eq!(actor.get_gen(), original_gen);
     }
 
     #[tokio::test]
-    async fn test_energy_management() {
+    async fn test_gen_management() {
         let mut actor = TestActor::new();
 
-        assert!(actor.consume_energy(Energy(100)));
-        assert_eq!(actor.get_energy(), Energy(900));
+        assert!(actor.consume_gen(Gen(100)));
+        assert_eq!(actor.get_gen(), Gen(900));
 
-        actor.add_energy(Energy(50));
-        assert_eq!(actor.get_energy(), Energy(950));
+        actor.add_gen(Gen(50));
+        assert_eq!(actor.get_gen(), Gen(950));
 
-        // Cannot consume more energy than available
-        assert!(!actor.consume_energy(Energy(1000)));
-        assert_eq!(actor.get_energy(), Energy(950));
+        // Cannot consume more gen than available
+        assert!(!actor.consume_gen(Gen(1000)));
+        assert_eq!(actor.get_gen(), Gen(950));
     }
 
     #[tokio::test]
@@ -700,7 +703,7 @@ mod tests {
         let mut actor = TestActor::new();
         let original_dna_len = actor.get_actor_dna().len();
 
-        let evolved = actor.evolve_dna(PhiScore(0.8)).await;
+        let evolved = actor.evolve_dna(WellBecomingScore(0.8)).await;
         assert!(evolved);
         assert_eq!(actor.get_actor_dna().len(), original_dna_len + 1);
     }

@@ -90,12 +90,12 @@ pub struct EncryptedData {
 
 // --- Core Architectural Concepts ---
 
-/// Represents the amount of energy an actor possesses or a process consumes.
+/// Represents the amount of generative potential a process possesses or consumes.
 ///
-/// Energy is the fundamental resource in the VM, governed by the Meta-DNA's
-/// Law of Conservation of Energy. It is a discrete quantity.
+/// `Gen` is the fundamental unit of energy and generative potential, the lifeblood of the cosmos.
+/// It is governed by the Meta-DNA's Law of Conservation. It is a discrete quantity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
-pub struct Energy(pub u64);
+pub struct Gen(pub u128);
 
 /// Represents a fragment of an actor's mutable, genetic code.
 ///
@@ -108,25 +108,34 @@ pub struct DnaFragment(pub String);
 
 // --- Well-becoming Principle Types ---
 
-/// A composite score representing an actor's "Well-becoming" or process of development.
+/// A composite score representing a process's contribution to the "Well-becoming" of the whole.
 ///
-/// This score is calculated by a `PhiOracle` actor based on various metrics
-/// and is central to the evolutionary pressures within the VM.
+/// This score is calculated by the `ImmuneActor` (The Harmonizer) based on various metrics
+/// and is central to the evolutionary pressures within the VM. It represents a dynamic process,
+/// not a static state.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize, Deserialize, Default)]
-pub struct PhiScore(pub f64);
+pub struct WellBecomingScore(pub f64);
 
-/// The individual metrics that contribute to the overall PhiScore.
+/// Defines the lifecycle stages of any `gen-process` within the VM.
 ///
-/// These are collected from actors and the environment to provide a holistic
-/// view of the system's health.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub enum PhiMetric {
-    Efficiency(f64),    // e.g., energy consumed per task
-    Resilience(f64),    // e.g., uptime or recovery speed
-    Synergy(f64),       // e.g., positive-sum outcomes from interactions
-    Evolvability(f64),  // e.g., rate of successful DNA modifications
-    Integrity(f64),     // e.g., adherence to Meta-DNA
+/// This represents a cyclical, not linear, path: a process contributes and then
+/// gracefully transforms (Apomorphosis) to return its `gen` to the cosmic whole,
+
+/// allowing for new becoming.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LifecycleStatus {
+    /// Process is being created, allocating initial gen.
+    Generation,
+    /// Process is initializing, not yet contributing.
+    Maturation,
+    /// Process is actively performing its role.
+    Contribution,
+    /// Process is gracefully decomposing and releasing gen.
+    Apomorphosis,
+    /// The final state before resources are recycled.
+    Decomposition,
 }
+
 
 // --- Actor State and Communication ---
 
