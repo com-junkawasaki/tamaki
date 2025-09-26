@@ -29,6 +29,10 @@ local dag = {
     // The laws that enforce the Well-becoming principle.
     laws: [
       {
+        name: 'GenerationalPrecedence',
+        description: 'Child Actors are sovereign. The Well-becoming of future generations is prioritized in resource allocation. Harming a child actor incurs a severe Φ penalty.',
+      },
+      {
         name: 'EnergeticGradient',
         description: 'Actions that increase an actor\'s Φ score receive an energy bonus. Actions that decrease it incur a penalty.',
       },
