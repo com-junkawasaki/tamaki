@@ -521,7 +521,8 @@ macro_rules! impl_autopoietic_actor {
                 &self.base.encryption_key
             }
 
-            async fn handle_data_request(&mut self, requester: &ActorId, request_type: &str) -> Option<EncryptedData> {
+            fn handle_data_request<'a>(&'a mut self, requester: &'a ActorId, request_type: &'a str) -> Pin<Box<dyn Future<Output = Option<EncryptedData>> + Send + 'a>> {
+        Box::pin(async move {
                 // Basic implementation: only allow requests for public information
                 // Specific actors should override this for their privacy policies
                 match request_type {
@@ -533,13 +534,15 @@ macro_rules! impl_autopoietic_actor {
                 }
             }
 
-            async fn process_encrypted_data(&mut self, sender: &ActorId, encrypted_data: &EncryptedData) -> Result<Vec<u8>, String> {
+            fn process_encrypted_data<'a>(&'a mut self, sender: &'a ActorId, encrypted_data: &'a EncryptedData) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, String>> + Send + 'a>> {
+        Box::pin(async move {
                 // Basic implementation: try to decrypt with our own key
                 // In practice, this should validate that the data was intended for us
                 self.base.decrypt_data(encrypted_data)
             }
 
-            async fn shutdown(&mut self) {
+            fn shutdown<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
+        Box::pin(async move {
                 self.base.record_state_change(
                     "shutdown".to_string(),
                     serde_json::json!({"final_gen": self.base.gen.0})
@@ -778,7 +781,8 @@ impl AutopoieticActor for ImmuneActor {
         &self.base.actor_id
     }
 
-    async fn handle_message(&mut self, message: Message) -> Vec<Message> {
+    fn handle_message<'a>(&'a mut self, message: Message) -> Pin<Box<dyn Future<Output = Vec<Message>> + Send + 'a>> {
+        Box::pin(async move {
         self.base.record_message_received(&message);
 
         match message.body {
@@ -885,7 +889,8 @@ impl AutopoieticActor for ImmuneActor {
         self.base.get_actor_dna().clone()
     }
 
-    async fn evolve_dna(&mut self, current_score: WellBecomingScore) -> bool {
+    fn evolve_dna<'a>(&'a mut self, current_score: WellBecomingScore) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        Box::pin(async move {
         // ImmuneActor evolves based on its ability to maintain system harmony
         if current_score.0 > 0.8 {
             self.base.actor_dna.push(DnaFragment("evolved: adaptive_intervention".to_string()));
@@ -921,7 +926,8 @@ impl AutopoieticActor for ImmuneActor {
         self.base.add_gen(amount);
     }
 
-    async fn shutdown(&mut self) {
+    fn shutdown<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
+        Box::pin(async move {
         self.base.record_state_change(
             "harmonizer_shutdown".to_string(),
             serde_json::json!({
@@ -947,7 +953,8 @@ impl AutopoieticActor for ImmuneActor {
         &self.base.encryption_key
     }
 
-    async fn handle_data_request(&mut self, requester: &ActorId, request_type: &str) -> Option<EncryptedData> {
+    fn handle_data_request<'a>(&'a mut self, requester: &'a ActorId, request_type: &'a str) -> Pin<Box<dyn Future<Output = Option<EncryptedData>> + Send + 'a>> {
+        Box::pin(async move {
         match request_type {
             "system_status" => {
                 let status_data = serde_json::to_vec(&serde_json::json!({
@@ -961,7 +968,8 @@ impl AutopoieticActor for ImmuneActor {
         }
     }
 
-    async fn process_encrypted_data(&mut self, sender: &ActorId, encrypted_data: &EncryptedData) -> Result<Vec<u8>, String> {
+    fn process_encrypted_data<'a>(&'a mut self, sender: &'a ActorId, encrypted_data: &'a EncryptedData) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, String>> + Send + 'a>> {
+        Box::pin(async move {
         self.base.process_encrypted_data(sender, encrypted_data).await
     }
 }
@@ -992,7 +1000,8 @@ mod tests {
 
     #[async_trait]
     impl AutopoieticActor for TestActor {
-        async fn handle_message(&mut self, message: Message) -> Vec<Message> {
+        fn handle_message<'a>(&'a mut self, message: Message) -> Pin<Box<dyn Future<Output = Vec<Message>> + Send + 'a>> {
+        Box::pin(async move {
             self.base.record_message_received(&message);
 
             // === GRAPHICAL THINKING PROCESS ===

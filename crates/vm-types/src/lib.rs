@@ -245,7 +245,7 @@ pub enum LifecycleStatus {
 ///
 /// The source chain is the actor's source of truth, defining its identity
 /// and state. Replaying these entries reconstructs the actor's current state.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SourceChainEntry {
     pub entry_id: EntryId,
     pub previous_entry_id: Option<EntryId>,
@@ -254,7 +254,7 @@ pub struct SourceChainEntry {
 }
 
 /// The specific content of a `SourceChainEntry`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum EntryPayload {
     /// An event that represents a change to the actor's internal state.
     StateChangeEvent(StateChange),
@@ -295,7 +295,7 @@ impl VmTime {
 ///
 /// Messages are the sole means of communication in the VM. They are immutable
 /// and recorded on the source chains of both the sender and the receiver.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Message {
     pub from: ActorId,
     pub to: ActorId,
@@ -303,7 +303,7 @@ pub struct Message {
 }
 
 /// The content or "intent" of a message.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum MessageBody {
     /// A generic request to perform an action.
     Request {
@@ -323,7 +323,7 @@ pub enum MessageBody {
 }
 
 /// Represents the payload of a gossip message for sharing information across the actor network.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GossipPayload {
     /// The ID of the actor that originated the gossip.
     pub originator: ActorId,

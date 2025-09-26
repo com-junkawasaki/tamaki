@@ -8,7 +8,7 @@
 //! The Meta-DNA cannot be changed by actors - it is the bedrock of the universe.
 
 use serde::{Deserialize, Serialize};
-use vm_types::{Energy, PhiScore, ActorId, Message};
+use vm_types::{Energy, WellBecomingScore, ActorId, Message};
 
 /// The Meta-DNA: the immutable physical laws governing the VM universe.
 ///
@@ -52,7 +52,7 @@ impl MetaDna {
         &self,
         actor_id: &ActorId,
         action: &Action,
-        current_phi: PhiScore,
+        current_phi: WellBecomingScore,
         current_energy: Energy,
     ) -> EnergyAdjustment {
         let mut total_adjustment = EnergyAdjustment::Neutral;
@@ -69,8 +69,8 @@ impl MetaDna {
     /// the Selective Interaction law.
     pub fn should_allow_interaction(
         &self,
-        initiator_phi: PhiScore,
-        target_phi: PhiScore,
+        initiator_phi: WellBecomingScore,
+        target_phi: WellBecomingScore,
     ) -> bool {
         // The Selective Interaction law encourages interactions with higher-Φ actors
         // but doesn't completely prevent interactions with lower-Φ actors
@@ -126,7 +126,7 @@ impl Law {
         &self,
         actor_id: &ActorId,
         action: &Action,
-        current_phi: PhiScore,
+        current_phi: WellBecomingScore,
         current_energy: Energy,
     ) -> EnergyAdjustment {
         match self {
@@ -137,7 +137,7 @@ impl Law {
         }
     }
 
-    fn apply_energetic_gradient(&self, action: &Action, current_phi: PhiScore) -> EnergyAdjustment {
+    fn apply_energetic_gradient(&self, action: &Action, current_phi: WellBecomingScore) -> EnergyAdjustment {
         // Calculate how this action affects Φ
         let phi_impact = action.estimate_phi_impact(current_phi);
 
@@ -186,7 +186,7 @@ impl Action {
     /// Estimates the impact of this action on the actor's Φ score.
     ///
     /// Returns a value between -1.0 (very negative) and 1.0 (very positive).
-    pub fn estimate_phi_impact(&self, current_phi: PhiScore) -> f64 {
+    pub fn estimate_phi_impact(&self, current_phi: WellBecomingScore) -> f64 {
         match self {
             Action::SendMessage(_) => {
                 // Communication can be synergistic (positive) or wasteful (negative)
@@ -367,7 +367,7 @@ mod tests {
     #[test]
     fn test_action_phi_impact() {
         let action = Action::EvolveDna;
-        let phi = PhiScore(0.5);
+        let phi = WellBecomingScore(0.5);
         let impact = action.estimate_phi_impact(phi);
         assert_eq!(impact, 0.3); // Evolution is positive
 
@@ -381,10 +381,10 @@ mod tests {
         let meta_dna = MetaDna::standard();
 
         // High Φ initiator with higher Φ target: should allow
-        assert!(meta_dna.should_allow_interaction(PhiScore(0.5), PhiScore(0.7)));
+        assert!(meta_dna.should_allow_interaction(WellBecomingScore(0.5), WellBecomingScore(0.7)));
 
         // Similar Φ scores: should allow
-        assert!(meta_dna.should_allow_interaction(PhiScore(0.5), PhiScore(0.5)));
+        assert!(meta_dna.should_allow_interaction(WellBecomingScore(0.5), WellBecomingScore(0.5)));
 
         // This test is probabilistic, so we can't guarantee the result for lower Φ
         // but the logic is tested above
