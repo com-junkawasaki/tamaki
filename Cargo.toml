@@ -6,6 +6,9 @@ members = [
     "crates/vm-meta-dna",
     "crates/vm-dht",
     "crates/vm-source-chain",
+    "crates/vm-gnn",
+    "crates/vm-core",
+    "crates/vm-scheduler",
 
     # --- 2. Actor Core ---
     "crates/vm-actor",

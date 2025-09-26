@@ -9,6 +9,7 @@ use aes_gcm::aead::Aead;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use std::convert::TryInto;
+use std::collections::HashMap;
 
 // --- Foundational Identifiers ---
 
@@ -200,4 +201,378 @@ pub struct StateChange {
     pub description: String,
     // Using serde_json::Value for flexibility, allowing for structured state.
     pub state_diff: serde_json::Value,
+}
+
+// --- Program Interaction Hypergraph (PIH) - Actor's Internal Graph Structure ---
+
+/// Represents the kind of a node in the cognitive graph.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub enum CognitiveNodeKind {
+    /// Value node: SSA value, constant, argument, or return value.
+    Val,
+    /// Object node: Object, array, or composite data structure.
+    Obj,
+    /// State node: Memory state or versioned data.
+    State,
+    /// Control node: Control point, branch, or join point.
+    Ctrl,
+    /// UI node: User interface element or interaction point.
+    UI,
+    /// Concept node: Abstract concepts, memories, goals.
+    Concept,
+    /// Action node: Action primitives that can be executed.
+    Action,
+    /// Percept node: Sensory input, messages from other actors.
+    Percept,
+    /// Other node: Custom or specialized node types.
+    Other,
+}
+
+/// Represents the kind of an edge in the cognitive graph.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub enum CognitiveEdgeKind {
+    /// Event edge: Computation operations (add, mul, for, etc.)
+    Event,
+    /// Flow edge: Data or state flow relationships (effects, dependencies)
+    Flow,
+    /// Association edge: Conceptual relationships (implies, relates_to, causes)
+    Association,
+    /// Meta edge: Metadata relationships (alias, reference, etc.)
+    Meta,
+}
+
+/// Represents the role of a node in an incidence relationship.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub enum CognitiveRoleKind {
+    // Event roles
+    DataIn,
+    DataOut,
+    CtrlIn,
+    CtrlOut,
+    StateIn,
+    StateOut,
+    Obj,
+    ExcOut,
+    // Flow roles
+    Src,
+    Dst,
+    // Association roles
+    Subject,
+    Predicate,
+    Object,
+    // Meta roles
+    Left,
+    Right,
+    // Custom roles (for extensibility)
+    Custom(String),
+}
+
+/// A node in the actor's cognitive graph.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CognitiveNode {
+    pub id: String,
+    pub kind: CognitiveNodeKind,
+    #[serde(rename = "type")]
+    pub node_type: String,
+    // Legacy field for backward compatibility (deprecated, use node_type instead)
+    #[serde(rename = "entity_type", default)]
+    pub entity_type: Option<String>,
+    // Additional attributes based on kind
+    #[serde(flatten)]
+    pub attributes: HashMap<String, serde_json::Value>,
+    /// Content ID for canonical representation (for content-addressable storage)
+    #[serde(default = "default_cid")]
+    pub cid: Option<String>,
+    /// Node embedding vector computed by GNN
+    #[serde(default)]
+    pub embedding: Vec<f32>,
+}
+
+/// An edge in the actor's cognitive graph.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CognitiveEdge {
+    pub id: String,
+    pub kind: CognitiveEdgeKind,
+    // Common attributes
+    #[serde(default)]
+    pub label: Option<String>,
+    // Event-specific attributes (only used when kind is Event)
+    #[serde(default)]
+    pub opcode: Option<String>,
+    #[serde(default)]
+    pub dtype: Option<String>,
+    #[serde(default = "default_can_throw")]
+    pub can_throw: bool,
+    #[serde(flatten)]
+    pub attributes: HashMap<String, serde_json::Value>,
+    /// Content ID for canonical representation (for content-addressable storage)
+    #[serde(default = "default_cid")]
+    pub cid: Option<String>,
+}
+
+/// An incidence connecting an edge to a node in the cognitive graph.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CognitiveIncidence {
+    pub edge: String,
+    pub node: String,
+    pub role: CognitiveRoleKind,
+    /// Index for ordering multiple incidences with same edge and role
+    #[serde(default)]
+    pub idx: Option<u32>,
+    /// Additional attributes for this incidence
+    #[serde(default)]
+    pub attrs: HashMap<String, serde_json::Value>,
+    /// Content ID for canonical representation (for content-addressable storage)
+    #[serde(default = "default_cid")]
+    pub cid: Option<String>,
+}
+
+/// The main cognitive graph structure - an actor's internal representation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CognitiveGraph {
+    /// Metadata about the graph
+    #[serde(default)]
+    pub meta: HashMap<String, serde_json::Value>,
+    /// All nodes in the cognitive graph
+    pub nodes: Vec<CognitiveNode>,
+    /// All edges in the cognitive graph
+    pub edges: Vec<CognitiveEdge>,
+    /// All incidences connecting nodes and edges
+    pub incidences: Vec<CognitiveIncidence>,
+    /// Node embeddings computed by GNN for learning-based optimization
+    #[serde(default)]
+    pub node_embeddings: HashMap<String, Vec<f32>>,
+    /// Edge embeddings computed by GNN
+    #[serde(default)]
+    pub edge_embeddings: HashMap<String, Vec<f32>>,
+    /// Content ID for the entire cognitive graph
+    #[serde(default = "default_cid")]
+    pub graph_cid: Option<String>,
+}
+
+/// Default function for CID field (returns None)
+fn default_cid() -> Option<String> {
+    None
+}
+
+/// Default function for can_throw field (returns false)
+fn default_can_throw() -> bool {
+    false
+}
+
+impl CognitiveGraph {
+    /// Create a new empty cognitive graph.
+    pub fn new() -> Self {
+        Self {
+            meta: HashMap::new(),
+            nodes: Vec::new(),
+            edges: Vec::new(),
+            incidences: Vec::new(),
+            node_embeddings: HashMap::new(),
+            edge_embeddings: HashMap::new(),
+            graph_cid: None,
+        }
+    }
+
+    /// Add a new node to the cognitive graph.
+    pub fn add_node(&mut self, node: CognitiveNode) {
+        self.nodes.push(node);
+    }
+
+    /// Add a new edge to the cognitive graph.
+    pub fn add_edge(&mut self, edge: CognitiveEdge) {
+        self.edges.push(edge);
+    }
+
+    /// Add a new incidence to the cognitive graph.
+    pub fn add_incidence(&mut self, incidence: CognitiveIncidence) {
+        self.incidences.push(incidence);
+    }
+
+    /// Find a node by ID.
+    pub fn get_node(&self, node_id: &str) -> Option<&CognitiveNode> {
+        self.nodes.iter().find(|n| n.id == node_id)
+    }
+
+    /// Find an edge by ID.
+    pub fn get_edge(&self, edge_id: &str) -> Option<&CognitiveEdge> {
+        self.edges.iter().find(|e| e.id == edge_id)
+    }
+
+    /// Get all nodes connected to a given edge.
+    pub fn get_edge_nodes(&self, edge_id: &str) -> Vec<&CognitiveNode> {
+        let connected_node_ids: Vec<&String> = self.incidences
+            .iter()
+            .filter(|inc| inc.edge == edge_id)
+            .map(|inc| &inc.node)
+            .collect();
+
+        self.nodes
+            .iter()
+            .filter(|node| connected_node_ids.contains(&&node.id))
+            .collect()
+    }
+}
+
+// --- Graph Neural Network (GNN) - Actor's Thinking Engine ---
+
+/// Features extracted from the CognitiveGraph for GNN processing.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GnnFeatures {
+    pub node_features: HashMap<String, Vec<f32>>,
+    pub edge_features: HashMap<String, Vec<f32>>,
+    pub global_features: Vec<f32>,
+    pub adjacency_matrix: Vec<Vec<f32>>, // Node-to-node connections
+    pub edge_index: Vec<Vec<String>>,    // Edge connectivity [2, num_edges] - use String IDs
+}
+
+/// A simple GNN implementation for cognitive graph processing.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GnnCore {
+    pub input_dim: usize,
+    pub hidden_dim: usize,
+    pub output_dim: usize,
+    pub num_layers: usize,
+    pub dropout: f32,
+    /// Learned parameters (weights) for the GNN
+    pub node_weights: Vec<Vec<Vec<f32>>>,
+    pub edge_weights: Vec<Vec<Vec<f32>>>,
+}
+
+impl GnnCore {
+    /// Create a new GNN core.
+    pub fn new(input_dim: usize, hidden_dim: usize, output_dim: usize, num_layers: usize, dropout: f32) -> Self {
+        let mut node_weights = Vec::new();
+        let mut edge_weights = Vec::new();
+
+        // Initialize weights (simplified random initialization)
+        for layer in 0..num_layers {
+            let in_dim = if layer == 0 { input_dim } else { hidden_dim };
+            let out_dim = if layer == num_layers - 1 { output_dim } else { hidden_dim };
+
+            let mut layer_node_weights = Vec::new();
+            let mut layer_edge_weights = Vec::new();
+
+            for _ in 0..out_dim {
+                layer_node_weights.push(vec![0.1; in_dim]); // Simplified initialization
+                layer_edge_weights.push(vec![0.1; in_dim * 2]); // For message passing
+            }
+
+            node_weights.push(layer_node_weights);
+            edge_weights.push(layer_edge_weights);
+        }
+
+        Self {
+            input_dim,
+            hidden_dim,
+            output_dim,
+            num_layers,
+            dropout,
+            node_weights,
+            edge_weights,
+        }
+    }
+
+    /// Forward pass through the GNN.
+    pub fn forward(&self, graph: &CognitiveGraph, features: &GnnFeatures) -> (HashMap<String, Vec<f32>>, HashMap<String, Vec<f32>>) {
+        let mut node_embeddings = features.node_features.clone();
+        let mut edge_embeddings = features.edge_features.clone();
+
+        // Simplified message passing for multiple layers
+        for layer in 0..self.num_layers {
+            let (new_node_emb, new_edge_emb) = self.message_passing_layer(
+                &node_embeddings,
+                &edge_embeddings,
+                features,
+                layer
+            );
+
+            node_embeddings = new_node_emb;
+            edge_embeddings = new_edge_emb;
+        }
+
+        (node_embeddings, edge_embeddings)
+    }
+
+    /// Single layer of message passing.
+    fn message_passing_layer(
+        &self,
+        node_embeddings: &HashMap<String, Vec<f32>>,
+        edge_embeddings: &HashMap<String, Vec<f32>>,
+        features: &GnnFeatures,
+        layer: usize,
+    ) -> (HashMap<String, Vec<f32>>, HashMap<String, Vec<f32>>) {
+        let mut new_node_embeddings = HashMap::new();
+        let mut new_edge_embeddings = HashMap::new();
+
+        // Update node embeddings
+        for (node_id, node_feat) in node_embeddings {
+            let messages = self.aggregate_messages(node_id, node_embeddings, edge_embeddings, features);
+            let updated_embedding = self.update_node(node_feat, &messages, layer);
+            new_node_embeddings.insert(node_id.clone(), updated_embedding);
+        }
+
+        // Update edge embeddings
+        for (edge_id, edge_feat) in edge_embeddings {
+            let updated_embedding = self.update_edge(edge_id, edge_feat, &new_node_embeddings, layer);
+            new_edge_embeddings.insert(edge_id.clone(), updated_embedding);
+        }
+
+        (new_node_embeddings, new_edge_embeddings)
+    }
+
+    /// Aggregate messages from neighboring nodes.
+    fn aggregate_messages(
+        &self,
+        node_id: &str,
+        node_embeddings: &HashMap<String, Vec<f32>>,
+        edge_embeddings: &HashMap<String, Vec<f32>>,
+        features: &GnnFeatures,
+    ) -> Vec<f32> {
+        // Find connected edges and aggregate their embeddings
+        let connected_edges: Vec<&String> = features.edge_index.iter()
+            .flatten()
+            .filter(|edge_id| {
+                // Check if this edge connects to our node
+                // Simplified: just return empty for now
+                false
+            })
+            .collect();
+
+        // For now, return zero vector (placeholder implementation)
+        vec![0.0; self.hidden_dim]
+    }
+
+    /// Update a node's embedding based on aggregated messages.
+    fn update_node(&self, node_embedding: &[f32], messages: &[f32], layer: usize) -> Vec<f32> {
+        // Simplified linear transformation
+        let weights = &self.node_weights[layer];
+
+        let mut new_embedding = vec![0.0; self.output_dim];
+
+        for (i, weight_row) in weights.iter().enumerate() {
+            for (j, &w) in weight_row.iter().enumerate() {
+                if j < node_embedding.len() {
+                    new_embedding[i] += node_embedding[j] * w;
+                }
+                if j < messages.len() {
+                    new_embedding[i] += messages[j] * w;
+                }
+            }
+        }
+
+        new_embedding
+    }
+
+    /// Update an edge's embedding.
+    fn update_edge(&self, edge_id: &str, edge_embedding: &[f32], node_embeddings: &HashMap<String, Vec<f32>>, layer: usize) -> Vec<f32> {
+        // Simplified update - just return the same embedding for now
+        edge_embedding.to_vec()
+    }
+}
+
+impl Default for GnnCore {
+    fn default() -> Self {
+        Self::new(64, 128, 64, 3, 0.1)
+    }
 }

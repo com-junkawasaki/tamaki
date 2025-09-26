@@ -16,7 +16,9 @@ use vm_source_chain::SourceChain;
 use vm_types::{
     ActorId, DnaFragment, Energy, Message, MessageBody, PhiMetric, PhiScore, StateChange,
     ActorEncryptionKey, EncryptedData, VmTime, BASE_LIFESPAN_IN_NANOS,
+    CognitiveGraph, GnnCore, GnnFeatures,
 };
+use vm_gnn::{ProgramInteractionHypergraph, DpoRule, NegativeApplicationCondition};
 
 /// The core trait that defines an Autopoietic Actor.
 ///
@@ -132,6 +134,12 @@ pub struct BaseActor {
     pub encryption_key: ActorEncryptionKey,
     pub birth_tick: VmTime,
     pub lifespan_ticks: VmTime,
+    /// The actor's cognitive graph - its internal thinking structure
+    pub cognitive_graph: CognitiveGraph,
+    /// The actor's GNN core - for thinking and reasoning
+    pub gnn_core: GnnCore,
+    /// The actor's PIH (Program Interaction Hypergraph) for advanced graph operations
+    pub pih: ProgramInteractionHypergraph,
 }
 
 impl BaseActor {
@@ -161,6 +169,32 @@ impl BaseActor {
         // Create encryption key from actor ID for deterministic key generation
         let encryption_key = ActorEncryptionKey::from_actor_id(&actor_id);
 
+        // Initialize cognitive graph with actor DNA
+        let mut cognitive_graph = CognitiveGraph::new();
+        // Create initial nodes based on DNA fragments
+        for (i, dna_fragment) in actor_dna.iter().enumerate() {
+            let node = vm_types::CognitiveNode {
+                id: format!("dna_{}", i),
+                kind: vm_types::CognitiveNodeKind::Concept,
+                node_type: "dna_fragment".to_string(),
+                entity_type: Some("dna_fragment".to_string()),
+                attributes: {
+                    let mut attrs = std::collections::HashMap::new();
+                    attrs.insert("content".to_string(), serde_json::json!(dna_fragment.0));
+                    attrs
+                },
+                cid: None,
+                embedding: vec![0.0; 64], // Initial embedding
+            };
+            cognitive_graph.add_node(node);
+        }
+
+        // Initialize GNN core
+        let gnn_core = GnnCore::default();
+
+        // Initialize PIH (Program Interaction Hypergraph)
+        let pih = ProgramInteractionHypergraph::new();
+
         BaseActor {
             actor_id,
             source_chain,
@@ -169,6 +203,9 @@ impl BaseActor {
             encryption_key,
             birth_tick: birth_time,
             lifespan_ticks: VmTime(BASE_LIFESPAN_IN_NANOS),
+            cognitive_graph,
+            gnn_core,
+            pih,
         }
     }
 
@@ -395,17 +432,215 @@ mod tests {
         async fn handle_message(&mut self, message: Message) -> Vec<Message> {
             self.base.record_message_received(&message);
 
-            // Simple echo response
-            let response = Message {
-                from: self.actor_id().clone(),
-                to: message.from.clone(),
-                body: MessageBody::Response {
-                    result: Ok(b"echo".to_vec()),
+            // === GRAPHICAL THINKING PROCESS ===
+            // 1. Add the incoming message as a Percept node
+            let percept_node = vm_types::CognitiveNode {
+                id: format!("percept_{}", self.base.source_chain.len()),
+                kind: vm_types::CognitiveNodeKind::Percept,
+                node_type: "message".to_string(),
+                entity_type: Some("message".to_string()),
+                attributes: {
+                    let mut attrs = std::collections::HashMap::new();
+                    attrs.insert("from".to_string(), serde_json::json!(message.from.0));
+                    attrs.insert("content".to_string(), serde_json::json!(message.body));
+                    attrs
                 },
+                cid: None,
+                embedding: vec![0.1; 64], // Initial embedding for the percept
+            };
+            self.base.cognitive_graph.add_node(percept_node);
+
+            // 2. Extract features from the updated cognitive graph
+            let features = self.extract_features_from_graph();
+
+            // 3. Run GNN forward pass to update all embeddings
+            let (updated_node_embeddings, updated_edge_embeddings) = self.base.gnn_core.forward(
+                &self.base.cognitive_graph,
+                &features
+            );
+
+            // Update node embeddings in the graph
+            self.update_graph_embeddings(&updated_node_embeddings);
+
+            // 4. Apply DPO rewriting rules to evolve the cognitive graph
+            self.apply_dpo_rewriting(&message).await;
+
+            // 5. Analyze the updated graph to determine response
+            let action_nodes = self.identify_action_nodes(&updated_node_embeddings);
+
+            // 6. Select the most activated action
+            let response = if let Some(action_node) = action_nodes.first() {
+                self.generate_response_from_action(action_node, &message).await
+            } else {
+                // Default response if no action is determined
+                Message {
+                    from: self.actor_id().clone(),
+                    to: message.from.clone(),
+                    body: MessageBody::Response {
+                        result: Ok(b"thinking...".to_vec()),
+                    },
+                }
             };
 
             self.base.record_message_sent(&response);
             vec![response]
+        }
+
+        /// Extract features from the cognitive graph for GNN processing.
+        fn extract_features_from_graph(&self) -> GnnFeatures {
+            let mut node_features = std::collections::HashMap::new();
+            let mut edge_features = std::collections::HashMap::new();
+
+            // Extract node features
+            for node in &self.base.cognitive_graph.nodes {
+                let mut features = Vec::new();
+
+                // Node kind features (one-hot encoding)
+                match node.kind {
+                    vm_types::CognitiveNodeKind::Val => features.extend(&[1.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                    vm_types::CognitiveNodeKind::Obj => features.extend(&[0.0, 1.0, 0.0, 0.0, 0.0, 0.0]),
+                    vm_types::CognitiveNodeKind::State => features.extend(&[0.0, 0.0, 1.0, 0.0, 0.0, 0.0]),
+                    vm_types::CognitiveNodeKind::Ctrl => features.extend(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0]),
+                    vm_types::CognitiveNodeKind::Concept => features.extend(&[0.0, 0.0, 0.0, 0.0, 1.0, 0.0]),
+                    vm_types::CognitiveNodeKind::Action => features.extend(&[0.0, 0.0, 0.0, 0.0, 0.0, 1.0]),
+                    vm_types::CognitiveNodeKind::Percept => features.extend(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                    vm_types::CognitiveNodeKind::Other => features.extend(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                }
+
+                // Add node type features
+                if node.node_type.contains("message") {
+                    features.extend(&[1.0, 0.0, 0.0, 0.0]);
+                } else if node.node_type.contains("dna_fragment") {
+                    features.extend(&[0.0, 1.0, 0.0, 0.0]);
+                } else {
+                    features.extend(&[0.0, 0.0, 1.0, 0.0]);
+                }
+
+                node_features.insert(node.id.clone(), features);
+            }
+
+            // Simplified adjacency matrix and edge index (placeholder)
+            let adjacency_matrix = vec![vec![0.0; self.base.cognitive_graph.nodes.len()]; self.base.cognitive_graph.nodes.len()];
+            let edge_index = vec![vec![]; 2]; // [2, 0] - no edges for now
+
+            GnnFeatures {
+                node_features,
+                edge_features,
+                global_features: vec![self.base.cognitive_graph.nodes.len() as f32],
+                adjacency_matrix,
+                edge_index,
+            }
+        }
+
+        /// Update embeddings in the cognitive graph.
+        fn update_graph_embeddings(&mut self, updated_embeddings: &std::collections::HashMap<String, Vec<f32>>) {
+            for node in &mut self.base.cognitive_graph.nodes {
+                if let Some(embedding) = updated_embeddings.get(&node.id) {
+                    node.embedding = embedding.clone();
+                }
+            }
+        }
+
+        /// Identify action nodes with high activation.
+        fn identify_action_nodes(&self, node_embeddings: &std::collections::HashMap<String, Vec<f32>>) -> Vec<&vm_types::CognitiveNode> {
+            let mut action_nodes = Vec::new();
+
+            for node in &self.base.cognitive_graph.nodes {
+                if node.kind == vm_types::CognitiveNodeKind::Action {
+                    if let Some(embedding) = node_embeddings.get(&node.id) {
+                        // Check if this action node is highly activated (simplified)
+                        if embedding.iter().sum::<f32>() > 0.5 {
+                            action_nodes.push(node);
+                        }
+                    }
+                }
+            }
+
+            action_nodes
+        }
+
+        /// Apply DPO rewriting rules to evolve the cognitive graph.
+        async fn apply_dpo_rewriting(&mut self, message: &Message) {
+            // Create DPO rules based on the message content and current graph state
+            let dpo_rules = self.create_dpo_rules_from_message(message);
+
+            // Apply the rules safely using NACs (Negative Application Conditions)
+            for rule in dpo_rules {
+                if self.check_nacs(&rule) {
+                    match self.base.pih.apply_rule(&rule) {
+                        Ok(_) => {
+                            // Successfully applied rule, update cognitive graph
+                            self.update_cognitive_graph_from_pih();
+                        }
+                        Err(e) => {
+                            // Rule application failed, record as learning opportunity
+                            println!("DPO rule application failed: {:?}", e);
+                        }
+                    }
+                }
+            }
+        }
+
+        /// Create DPO rules based on message content.
+        fn create_dpo_rules_from_message(&self, message: &Message) -> Vec<DpoRule> {
+            // Simplified: create a basic rule that adds the message as a new concept
+            let mut rules = Vec::new();
+
+            // Example rule: Add message content as a new concept node
+            if let MessageBody::Request { action, params } = &message.body {
+                let mut lhs = vm_gnn::ProgramInteractionHypergraph::new();
+                let mut rhs = vm_gnn::ProgramInteractionHypergraph::new();
+
+                // Create a simple rule: LHS is empty (match any), RHS adds a concept node
+                // For simplicity, we'll create a rule that can be applied to any graph
+                let rule = DpoRule {
+                    name: format!("message_concept_rule_{}", self.base.source_chain.len()),
+                    description: format!("Rule to process message: {}", action),
+                    lhs,
+                    rhs,
+                    nacs: Vec::new(),
+                };
+                rules.push(rule);
+            }
+
+            rules
+        }
+
+        /// Check Negative Application Conditions (NACs) before applying a rule.
+        fn check_nacs(&self, rule: &DpoRule) -> bool {
+            // Simplified: always allow rule application for now
+            // In a full implementation, this would check for safety conditions
+            true
+        }
+
+        /// Update cognitive graph from PIH after DPO rewriting.
+        fn update_cognitive_graph_from_pih(&mut self) {
+            // Simplified: for now, just sync the structures
+            // In a full implementation, this would convert PIH changes to CognitiveGraph format
+        }
+
+        /// Generate a response based on an action node.
+        async fn generate_response_from_action(&self, action_node: &vm_types::CognitiveNode, message: &Message) -> Message {
+            // Simplified response generation based on action node attributes
+            let response_content = match action_node.attributes.get("response_type") {
+                Some(serde_json::Value::String(response_type)) => {
+                    match response_type.as_str() {
+                        "echo" => format!("echo: {}", message.body),
+                        "acknowledge" => "received".to_string(),
+                        "think" => "thinking...".to_string(),
+                        _ => "processing...".to_string(),
+                    }
+                }
+                _ => "processing...".to_string(),
+            };
+
+            Message {
+                from: self.actor_id().clone(),
+                to: message.from.clone(),
+                body: MessageBody::Response {
+                    result: Ok(response_content.into_bytes()),
+                },
+            }
         }
 
         async fn evolve_dna(&mut self, _current_phi: PhiScore) -> bool {
