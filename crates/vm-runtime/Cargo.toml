@@ -9,6 +9,7 @@ vm-actor = { path = "../vm-actor" }
 vm-dht = { path = "../vm-dht" }
 vm-meta-dna = { path = "../vm-meta-dna" }
 vm-source-chain = { path = "../vm-source-chain" }
+vm-wasm = { path = "../vm-wasm" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1.0", features = ["full"] }

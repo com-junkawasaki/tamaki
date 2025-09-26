@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use serde_json::{json, Value};
 
 use crate::core::{ProgramInteractionHypergraph, Node, Edge, Incidence, NodeKind, EdgeKind, RoleKind};
-use crate::gnn::{GnnFeatures, OptimizationLabels, TrainingSample};
+use crate::gnn::{GnnFeatures, OptimizationLabels};
 use crate::hardware::HardwareFeatures;
-use crate::training::ProductionTrainingSystem;
+use crate::training::{ProductionTrainingSystem, TrainingSample};
 
 /// Generate synthetic datasets for training and testing.
 pub struct SyntheticDataGenerator;
@@ -61,6 +61,8 @@ impl SyntheticDataGenerator {
             power_consumption: power_base,
             hardware_constraints: vec!["latency".to_string(), "throughput".to_string()],
             optimization_impact: vec![0.1, 0.2, 0.15],
+            predicted_phi: 0.75,
+            confidence_score: 0.85,
         }
     }
 

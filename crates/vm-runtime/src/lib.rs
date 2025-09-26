@@ -19,6 +19,7 @@ use tokio::sync::{mpsc, RwLock};
 use vm_actor::AutopoieticActor;
 use vm_dht::{VmDht, DhtMessage};
 use vm_meta_dna::{MetaDna, GlobalEnergyPool};
+use vm_wasm::WasmComponentRuntime;
 use vm_types::{ActorId, Energy, VmTime, Message, BASE_LIFESPAN_IN_NANOS, DnaFragment};
 
 /// The main VM runtime instance.

@@ -17,3 +17,4 @@ hex = "0.4"
 sha2 = "0.10"
 sha3 = "0.10"
 tokio = { workspace = true }
+ndarray = "0.15"

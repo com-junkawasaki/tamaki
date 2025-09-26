@@ -10,6 +10,7 @@ members = [
     "crates/vm-core",
     "crates/vm-scheduler",
     "crates/vm-runtime",
+    "crates/vm-wasm",
 
     # --- 2. Actor Core ---
     "crates/vm-actor",
