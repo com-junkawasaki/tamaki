@@ -6,9 +6,8 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use crate::core::{ProgramInteractionHypergraph, EdgeKind};
+use crate::core::{ProgramInteractionHypergraph, NodeKind};
 use crate::training::TrainingSample;
-use vm_types::{CognitiveNodeKind};
 
 /// OpenRouter API client configuration (replaces Gemini)
 #[derive(Debug, Clone)]
@@ -148,7 +147,7 @@ impl OpenRouterTeacher {
         // Key nodes description
         summary.push_str("\nKey nodes:\n");
         for node in &pih.nodes {
-            if matches!(node.kind, CognitiveNodeKind::Action | CognitiveNodeKind::Percept | CognitiveNodeKind::UI) {
+            if matches!(node.kind, NodeKind::Ctrl | NodeKind::UI) { // Using available NodeKind variants
                 summary.push_str(&format!("- {} ({}): {}\n",
                     node.id, format!("{:?}", node.kind), node.node_type));
             }
