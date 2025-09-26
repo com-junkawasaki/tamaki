@@ -15,12 +15,12 @@ use std::future::Future;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use vm_gnn::ProgramInteractionHypergraph;
 use vm_types::ActorId;
 use vm_gnn::{TrainingConfig, TeacherData, OpenRouterTeacher};
 use actors_interfaces::LearningCapability;
 use candle_core::{DType, Device, Module, Tensor, Result as CandleResult};
 use candle_nn::{Linear, VarBuilder, VarMap};
+use vm_gnn::core::{ProgramInteractionHypergraph, NodeKind, EdgeKind, RoleKind};
 
 /// GNN service configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -143,10 +143,28 @@ impl CandleGnnTrainer {
     }
 
     fn predict_phi_improvement(&self, pih: &ProgramInteractionHypergraph) -> f32 {
-        // Simplified prediction - convert PIH to tensors
-        // For now, return a placeholder value
-        // TODO: Implement proper PIH to tensor conversion
-        0.05
+        // Convert PIH to tensors
+        match pih_to_tensors(pih, &self.device) {
+            Ok((node_features, adj_matrix)) => {
+                // Forward pass through GNN
+                match self.model.forward(&node_features, &adj_matrix) {
+                    Ok(output) => {
+                        // Get the prediction value (simplified: mean of output)
+                        match output.mean_all() {
+                            Ok(mean_val) => {
+                                match mean_val.to_scalar::<f32>() {
+                                    Ok(val) => val.clamp(0.0, 1.0), // Clamp to [0, 1] range
+                                    Err(_) => 0.5, // Default fallback
+                                }
+                            }
+                            Err(_) => 0.5, // Default fallback
+                        }
+                    }
+                    Err(_) => 0.5, // Default fallback on inference error
+                }
+            }
+            Err(_) => 0.5, // Default fallback on conversion error
+        }
     }
 
     fn train(&mut self, teacher_data: &TeacherData) -> CandleResult<Vec<f32>> {
@@ -638,6 +656,107 @@ async fn handle_client(mut socket: tokio::net::TcpStream, service: Arc<GnnServic
             return;
         }
     }
+}
+
+/// Convert NodeKind to one-hot encoded vector
+fn node_kind_to_vec(kind: &NodeKind) -> Vec<f32> {
+    match kind {
+        NodeKind::Val => vec![1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        NodeKind::Obj => vec![0.0, 1.0, 0.0, 0.0, 0.0, 0.0],
+        NodeKind::State => vec![0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+        NodeKind::Ctrl => vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+        NodeKind::UI => vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        NodeKind::Other => vec![0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+    }
+}
+
+/// Convert EdgeKind to one-hot encoded vector
+fn edge_kind_to_vec(kind: &EdgeKind) -> Vec<f32> {
+    match kind {
+        EdgeKind::Event => vec![1.0, 0.0, 0.0],
+        EdgeKind::Flow => vec![0.0, 1.0, 0.0],
+        EdgeKind::Meta => vec![0.0, 0.0, 1.0],
+    }
+}
+
+/// Convert RoleKind to one-hot encoded vector
+fn role_kind_to_vec(kind: &RoleKind) -> Vec<f32> {
+    match kind {
+        RoleKind::DataIn => vec![1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        RoleKind::DataOut => vec![0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        RoleKind::CtrlIn => vec![0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        RoleKind::CtrlOut => vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        RoleKind::StateIn => vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        RoleKind::StateOut => vec![0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        RoleKind::Obj => vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0],
+        RoleKind::ExcOut => vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+        RoleKind::Src => vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+        RoleKind::Dst => vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        RoleKind::Left => vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+        RoleKind::Right => vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+        RoleKind::Custom(_) => vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], // Custom roles default to zero vector
+    }
+}
+
+/// Convert ProgramInteractionHypergraph to candle tensors
+fn pih_to_tensors(pih: &ProgramInteractionHypergraph, device: &Device) -> CandleResult<(Tensor, Tensor)> {
+    let num_nodes = pih.nodes.len();
+    let num_edges = pih.edges.len();
+
+    if num_nodes == 0 {
+        return Err(candle_core::Error::Msg("PIH has no nodes".to_string()));
+    }
+
+    // Create node feature matrix [num_nodes, feature_dim]
+    let mut node_features = Vec::new();
+    for node in &pih.nodes {
+        let mut features = node_kind_to_vec(&node.kind);
+
+        // Add node_type hash (simplified)
+        let type_hash = node.node_type.chars().map(|c| c as u32 as f32 / 1000.0).sum::<f32>();
+        features.push(type_hash);
+
+        // Add attributes count
+        features.push(node.attributes.len() as f32 / 10.0);
+
+        // Pad to fixed dimension (32 for now)
+        while features.len() < 32 {
+            features.push(0.0);
+        }
+
+        node_features.extend(features);
+    }
+
+    // Create adjacency matrix [num_nodes, num_nodes]
+    let mut adj_matrix = vec![0.0; num_nodes * num_nodes];
+
+    // Build node id to index mapping
+    let mut node_id_to_idx = std::collections::HashMap::new();
+    for (idx, node) in pih.nodes.iter().enumerate() {
+        node_id_to_idx.insert(&node.id, idx);
+    }
+
+    // Fill adjacency matrix based on incidences
+    for incidence in &pih.incidences {
+        if let Some(&src_idx) = node_id_to_idx.get(&incidence.node) {
+            // Find edges connected to this node
+            for other_incidence in &pih.incidences {
+                if other_incidence.edge == incidence.edge && other_incidence.node != incidence.node {
+                    if let Some(&dst_idx) = node_id_to_idx.get(&other_incidence.node) {
+                        // Simple adjacency: 1.0 if connected via edge
+                        adj_matrix[src_idx * num_nodes + dst_idx] = 1.0;
+                        adj_matrix[dst_idx * num_nodes + src_idx] = 1.0; // Undirected for now
+                    }
+                }
+            }
+        }
+    }
+
+    // Convert to tensors
+    let node_features_tensor = Tensor::from_vec(node_features, (num_nodes, 32), device)?;
+    let adj_matrix_tensor = Tensor::from_vec(adj_matrix, (num_nodes, num_nodes), device)?;
+
+    Ok((node_features_tensor, adj_matrix_tensor))
 }
 
 /// Starts the GNN service

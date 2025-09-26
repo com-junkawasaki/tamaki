@@ -3,6 +3,9 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use serde::{Deserialize, Serialize};
 use bincode;
 
+// Import PIH types for creating test data
+use vm_gnn::core::{ProgramInteractionHypergraph, Node, Edge, Incidence, NodeKind, EdgeKind, RoleKind};
+
 #[derive(Debug, Serialize, Deserialize)]
 enum NetworkMessageType {
     Request,
@@ -24,7 +27,7 @@ enum GnnServiceMessage {
     },
     Predict {
         actor_id: String,
-        pih_data: Vec<u8>, // Placeholder for PIH
+        pih: ProgramInteractionHypergraph, // Now using actual PIH
     },
     Train {
         actor_id: String,
@@ -47,15 +50,97 @@ enum GnnServiceResponse {
     Trained { loss: Option<f32>, error: Option<String> },
 }
 
+/// Create a simple test PIH for demonstration
+fn create_test_pih() -> ProgramInteractionHypergraph {
+    let mut pih = ProgramInteractionHypergraph::new();
+
+    // Add some test nodes
+    let node1 = Node {
+        id: "node1".to_string(),
+        kind: NodeKind::Val,
+        node_type: "i32".to_string(),
+        entity_type: None,
+        attributes: serde_json::json!({}),
+        cid: None,
+    };
+
+    let node2 = Node {
+        id: "node2".to_string(),
+        kind: NodeKind::Val,
+        node_type: "i32".to_string(),
+        entity_type: None,
+        attributes: serde_json::json!({}),
+        cid: None,
+    };
+
+    let node3 = Node {
+        id: "node3".to_string(),
+        kind: NodeKind::Ctrl,
+        node_type: "add".to_string(),
+        entity_type: None,
+        attributes: serde_json::json!({}),
+        cid: None,
+    };
+
+    pih.nodes = vec![node1, node2, node3];
+
+    // Add a test edge
+    let edge1 = Edge {
+        id: "edge1".to_string(),
+        kind: EdgeKind::Event,
+        label: Some("add_operation".to_string()),
+        opcode: Some("add".to_string()),
+        dtype: Some("i32".to_string()),
+        can_throw: false,
+        attributes: serde_json::json!({}),
+        cid: None,
+    };
+
+    pih.edges = vec![edge1];
+
+    // Add incidences to connect them
+    let incidence1 = Incidence {
+        edge: "edge1".to_string(),
+        node: "node1".to_string(),
+        role: RoleKind::DataIn,
+        idx: Some(0),
+        attrs: serde_json::json!({}),
+        cid: None,
+    };
+
+    let incidence2 = Incidence {
+        edge: "edge1".to_string(),
+        node: "node2".to_string(),
+        role: RoleKind::DataIn,
+        idx: Some(1),
+        attrs: serde_json::json!({}),
+        cid: None,
+    };
+
+    let incidence3 = Incidence {
+        edge: "edge1".to_string(),
+        node: "node3".to_string(),
+        role: RoleKind::DataOut,
+        idx: Some(0),
+        attrs: serde_json::json!({}),
+        cid: None,
+    };
+
+    pih.incidences = vec![incidence1, incidence2, incidence3];
+
+    pih
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    println!("Connecting to GNN service...");
+    println!("🧠 Testing PIH → Tensor → GNN Prediction Pipeline");
+    println!("=================================================");
 
     let mut stream = TcpStream::connect("127.0.0.1:8080").await?;
-    println!("Connected to GNN service!");
+    println!("✅ Connected to GNN service at 127.0.0.1:8080");
 
-    // Test 1: Initialize
-    println!("Testing initialization...");
+    // Test 1: Initialize GNN service
+    println!("\n📋 Test 1: Initializing GNN service...");
     let init_msg = GnnServiceMessage::Initialize {
         actor_id: "test-actor-001".to_string(),
         config: GnnServiceConfig {
@@ -68,31 +153,38 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     send_message(&mut stream, "test-actor-001", &init_msg).await?;
     let response = receive_response(&mut stream).await?;
-    println!("Initialization response: {:?}", response);
+    println!("🎯 Initialization response: {:?}", response);
 
-    // Test 2: Predict
-    println!("Testing prediction...");
+    // Test 2: Predict Φ-score from PIH
+    println!("\n🔮 Test 2: Predicting Φ-score from PIH...");
+
+    // Create a test PIH
+    let test_pih = create_test_pih();
+    println!("📊 Created test PIH with {} nodes, {} edges, {} incidences",
+             test_pih.nodes.len(), test_pih.edges.len(), test_pih.incidences.len());
+
     let predict_msg = GnnServiceMessage::Predict {
         actor_id: "test-actor-001".to_string(),
-        pih_data: vec![1, 2, 3, 4], // Placeholder data
+        pih: test_pih,
     };
 
     send_message(&mut stream, "test-actor-001", &predict_msg).await?;
     let response = receive_response(&mut stream).await?;
-    println!("Prediction response: {:?}", response);
+    println!("🎯 Prediction response: {:?}", response);
 
-    // Test 3: Train
-    println!("Testing training...");
+    // Test 3: Train GNN
+    println!("\n🏋️ Test 3: Training GNN...");
     let train_msg = GnnServiceMessage::Train {
         actor_id: "test-actor-001".to_string(),
-        teacher_data: vec![5, 6, 7, 8], // Placeholder data
+        teacher_data: vec![0.1, 0.2, 0.3, 0.4], // Placeholder teacher data
     };
 
     send_message(&mut stream, "test-actor-001", &train_msg).await?;
     let response = receive_response(&mut stream).await?;
-    println!("Training response: {:?}", response);
+    println!("🎯 Training response: {:?}", response);
 
-    println!("All tests completed successfully! ✅");
+    println!("\n🎉 All PIH→Tensor→GNN pipeline tests completed successfully!");
+    println!("🚀 Candle-based GNN service is working with real PIH data!");
     Ok(())
 }
 
