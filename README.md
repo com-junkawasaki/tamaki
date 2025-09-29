@@ -1,6 +1,9 @@
 # Kotoba VM - Tamaki Architecture: A Modern Autopoietic Digital Computing System VM
 
 [![Rust](https://img.shields.io/badge/rust-1.70%2B-orange)](https://www.rust-lang.org/)
+[![Podman](https://img.shields.io/badge/podman-4.0%2B-blue)](https://podman.io/)
+[![Docker](https://img.shields.io/badge/docker-compose-3.8%2B-blue)](https://docs.docker.com/compose/)
+[![Kubernetes](https://img.shields.io/badge/kubernetes-1.24%2B-blue)](https://kubernetes.io/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Tests](https://img.shields.io/badge/build-passing-green)](#testing)
 [![Benchmarks](https://img.shields.io/badge/benchmarks-passing-green)](#benchmarks)
@@ -175,6 +178,42 @@ The VM demonstrates practical implementation of theoretical concepts including:
 - Heterogeneous computing paradigms
 - Content-addressable memory systems
 - Critical path analysis in scheduling
+
+## 🚀 Quick Start with Podman Compose
+
+### Prerequisites
+- **Podman**: `podman --version` (v4.0+)
+- **Podman Compose**: `podman-compose --version` (v1.0+)
+- **OpenRouter API Key**: Required for Teacher Service
+
+### Quick Setup
+```bash
+# 1. Clone and navigate
+git clone <repository-url>
+cd tamaki
+
+# 2. Configure environment
+cp .env.example .env
+# Edit .env and set OPENROUTER_API_KEY=your_key_here
+
+# 3. Start with Podman Compose
+./scripts/start-podman.sh
+
+# 4. Monitor services
+curl http://localhost:8080/health  # GNN Service
+curl http://localhost:8081/health  # Teacher Service
+curl http://localhost:3000/health   # API Gateway
+
+# 5. Stop services
+./scripts/stop-podman.sh
+```
+
+**Service URLs:**
+- GNN Service (VirtualHardwareTile): http://localhost:8080
+- Teacher Service (PhiOracle): http://localhost:8081
+- API Gateway (TaskScheduler): http://localhost:3000
+
+For detailed setup instructions, see [start.md](start.md).
 
 ## 📞 Contact
 

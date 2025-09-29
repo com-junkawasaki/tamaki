@@ -56,12 +56,13 @@ enum Commands {
 
 #[tokio::main]
 async fn main() {
-    // Start the API server in a separate Tokio task
-    tokio::spawn(async move {
-        let app = Router::new()
-            .route("/api/actors", get(list_actors_api))
-            .layer(CorsLayer::new().allow_methods([Method::GET]).allow_origin(Any))
-            .with_state(REGISTRY.clone());
+        // Start the API server in a separate Tokio task
+        tokio::spawn(async move {
+            let app = Router::new()
+                .route("/api/actors", get(list_actors_api))
+                .route("/health", get(health_check_api))
+                .layer(CorsLayer::new().allow_methods([Method::GET]).allow_origin(Any))
+                .with_state(REGISTRY.clone());
 
         let addr = SocketAddr::from(([0, 0, 0, 0], 3000));
         println!("API server listening on {}", addr);
@@ -203,4 +204,13 @@ async fn list_actors_api(State(registry): State<SharedActorRegistry>) -> Json<se
     }
 
     Json(serde_json::json!(actors_data))
+}
+
+async fn health_check_api() -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "status": "healthy",
+        "service": "vm-cli",
+        "version": env!("CARGO_PKG_VERSION"),
+        "actors_count": REGISTRY.list_actor_ids().await.len()
+    }))
 }

@@ -7,9 +7,18 @@ services:
       dockerfile: Dockerfile
     command: gnn-service
     ports:
-      - "8080:8080"
+      - "8080:8080"  # HTTP health check
+      - "8081:8081"  # TCP service communication
+    environment:
+      - GNN_SERVICE_HOST=0.0.0.0
+      - GNN_SERVICE_PORT=8081
     networks:
       - actor-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
   teacher-service:
     build:
@@ -17,11 +26,42 @@ services:
       dockerfile: Dockerfile
     command: teacher-service
     ports:
-      - "8081:8081"
+      - "8081:8081"  # HTTP health check
+      - "8082:8082"  # TCP service communication
     environment:
+      - TEACHER_SERVICE_HOST=0.0.0.0
+      - TEACHER_SERVICE_PORT=8082
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
     networks:
       - actor-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  vm-cli:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["vm-cli", "start-simulation", "5", "3600"]
+    ports:
+      - "3000:3000"  # HTTP API and health check
+    environment:
+      - GNN_SERVICE_ADDR=gnn-service:8081
+      - TEACHER_SERVICE_ADDR=teacher-service:8082
+    networks:
+      - actor-net
+    depends_on:
+      gnn-service:
+        condition: service_healthy
+      teacher-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
 networks:
   actor-net:

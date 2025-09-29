@@ -56,7 +56,9 @@ brew install docker minikube tilt protobuf
 
 ## 🏗️ 開発環境の構築
 
-### 3. Minikubeの起動
+### 3. 開発環境の選択
+
+#### オプション1: Tilt + Kubernetes (推奨)
 ```bash
 # Minikubeクラスターの起動
 minikube start
@@ -68,7 +70,21 @@ minikube status
 kubectl config use-context minikube
 ```
 
-### 4. Tiltによる開発環境の起動
+#### オプション2: Podman Compose (Docker代替)
+```bash
+# Podmanのインストール確認
+podman --version
+
+# Podman Composeのインストール確認
+podman-compose --version
+
+# 環境変数の設定
+export OPENROUTER_API_KEY=your_api_key_here
+```
+
+### 4. 環境別の起動方法
+
+#### Tilt + Kubernetes での起動
 ```bash
 # プロジェクトディレクトリに移動
 cd /path/to/tamaki
@@ -77,8 +93,57 @@ cd /path/to/tamaki
 tilt up
 ```
 
+#### Podman Compose での起動
+```bash
+# プロジェクトディレクトリに移動
+cd /path/to/tamaki
+
+# 環境変数の設定（.envファイルから読み込み）
+export $(grep -v '^#' .env | xargs)
+
+# Podman Composeで起動
+podman-compose up --build
+
+# またはデタッチドモードで起動
+podman-compose up --build -d
+
+# ログの確認
+podman-compose logs -f
+
+# サービスの停止
+podman-compose down
+```
+
+**便利スクリプト:**
+```bash
+# 自動セットアップと起動
+./scripts/start-podman.sh
+
+# サービスの停止
+./scripts/stop-podman.sh
+```
+
+**Makefileターゲット:**
+```bash
+# Podman Composeを使った起動
+make podman-up
+
+# サービスの停止
+make podman-down
+
+# ログの確認
+make podman-logs
+
+# ステータスの確認
+make podman-status
+```
+
+**Podman Compose固有の設定:**
+- `docker-compose.podman.yml`: Podman固有のオーバーライド設定
+- `.env`: 環境変数設定（OPENROUTER_API_KEY必須）
+- ネットワーク: `actor-net`（Podman bridgeネットワーク）
+
 **起動が成功すると以下のサービスが利用可能になります：**
-- **Tilt UI**: http://localhost:10350
 - **GNN Service** (VirtualHardwareTile): http://localhost:8080
 - **Teacher Service** (PhiOracle): http://localhost:8081
 - **API Gateway** (TaskScheduler): http://localhost:3000

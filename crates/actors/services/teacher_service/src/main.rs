@@ -8,6 +8,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use actors_teacher_service::{TeacherService, TeacherServiceMessage, TeacherServiceResponse};
+use warp::Filter;
+use tokio::task;
 
 #[derive(Debug, Serialize, Deserialize)]
 enum MessageType {
@@ -119,23 +121,53 @@ async fn handle_client(mut socket: TcpStream, service: Arc<TeacherService>) {
     }
 }
 
+/// Start HTTP health check server
+async fn start_health_server() -> Result<(), Box<dyn std::error::Error>> {
+    let health_route = warp::path("health")
+        .map(|| warp::reply::json(&serde_json::json!({"status": "healthy", "service": "teacher-service"})));
+
+    let routes = health_route.with(warp::cors().allow_any_origin());
+
+    println!("Starting HTTP health check server on port 8081");
+
+    warp::serve(routes)
+        .run(([0, 0, 0, 0], 8081))
+        .await;
+
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let addr = "127.0.0.1:8081"; // Teacher service port
+    let tcp_addr = "127.0.0.1:8082"; // Teacher service TCP port (different from HTTP health check)
 
-    println!("Starting Teacher service on {}", addr);
+    println!("Starting Teacher service on {}", tcp_addr);
 
-    let listener = TcpListener::bind(addr).await?;
+    let listener = TcpListener::bind(tcp_addr).await?;
     let service = Arc::new(TeacherService::new());
 
-    println!("Teacher service listening for connections...");
+    println!("Teacher service listening for TCP connections on {}", tcp_addr);
+    println!("Teacher service health check available at http://localhost:8081/health");
 
-    loop {
-        let (socket, _) = listener.accept().await?;
-        let service = Arc::clone(&service);
+    // Start both HTTP health check server and TCP service server
+    let tcp_service = task::spawn(async move {
+        loop {
+            let (socket, _) = listener.accept().await.unwrap();
+            let service = Arc::clone(&service);
 
-        tokio::spawn(async move {
-            handle_client(socket, service).await;
-        });
+            tokio::spawn(async move {
+                handle_client(socket, service).await;
+            });
+        }
+    });
+
+    let health_server = task::spawn(start_health_server());
+
+    // Wait for either task to complete (they should run indefinitely)
+    tokio::select! {
+        _ = tcp_service => {},
+        _ = health_server => {},
     }
+
+    Ok(())
 }

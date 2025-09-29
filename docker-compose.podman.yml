@@ -1,0 +1,15 @@
+# Podman-specific overrides for docker-compose.yml
+# This file provides Podman-specific configurations that differ from Docker
+
+version: '3.8'
+
+# Override networks section for Podman
+networks:
+  actor-net:
+    driver: bridge
+    driver_opts:
+      # Podman-specific network options
+      com.docker.network.bridge.name: podman-br0
+
+# Podman uses different default networks, so we ensure compatibility
+# Podman automatically creates networks as needed, but we can specify options
