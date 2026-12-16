@@ -1,0 +1,142 @@
+; Pure Kotoba S-form Companion Ontology for com-junkawasaki/tamaki
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology com.junkawasaki.tamakivmontology.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:verification-state :hypothesis)
+  (:as-of "2026-12-16")
+  (:authority "com-junkawasaki/tamaki")
+  (:iri-base "https://itonami.cloud/ns/tamaki-vm-ontology#")
+  (:imports ["lang/ontology-as-code.kotoba" "west-manifest/docs/process-cycle/ontology/oac/governance-core.kotoba" "itonami/ontology/oac-keisan-shushu.kotoba"])
+
+  (class :tamaki-vm-ontology/TamakiCrate
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :tamaki-vm-ontology/entityId)
+    (:required [:tamaki-vm-ontology/entityId :tamaki-vm-ontology/crateName :tamaki-vm-ontology/edition :tamaki-vm-ontology/hasBenchmarks :tamaki-vm-ontology/lastModified])
+    (:invariant "Every TamakiCrate must declare its edition and have a valid Cargo.toml path within the workspace members.")
+    (:meaning "Ensures workspace integrity and dependency resolution across all Tamaki crates."))
+
+  (class :tamaki-vm-ontology/DagTask
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :tamaki-vm-ontology/entityId)
+    (:required [:tamaki-vm-ontology/entityId :tamaki-vm-ontology/taskLabel :tamaki-vm-ontology/executionTimeMicroseconds :tamaki-vm-ontology/dependencyCount :tamaki-vm-ontology/isMemoized])
+    (:invariant "No DagTask may form a cycle; memoized tasks must have deterministic content-addressable keys.")
+    (:meaning "Guarantees acyclic ordering and memoization correctness for DAG task execution."))
+
+  (class :tamaki-vm-ontology/MemoryRegion
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :tamaki-vm-ontology/entityId)
+    (:required [:tamaki-vm-ontology/entityId :tamaki-vm-ontology/regionLabel :tamaki-vm-ontology/sizeBytes :tamaki-vm-ontology/accessPatternScore :tamaki-vm-ontology/cacheHitRate])
+    (:invariant "MemoryRegion accessPatternScore must reflect measured sequential vs random access performance ratios.")
+    (:meaning "Enforces sequential-access optimization and cache-aware allocation strategies."))
+
+  (class :tamaki-vm-ontology/ComputeTile
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :tamaki-vm-ontology/entityId)
+    (:required [:tamaki-vm-ontology/entityId :tamaki-vm-ontology/tileLabel :tamaki-vm-ontology/energyConsumptionWatts :tamaki-vm-ontology/networkDegree :tamaki-vm-ontology/isActive])
+    (:invariant "Network degree must satisfy small-world clustering coefficient bounds; energy savings must be tracked per tile.")
+    (:meaning "Maintains small-world network properties across heterogeneous compute tiles."))
+
+  (class :tamaki-vm-ontology/AcademicPaper
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :tamaki-vm-ontology/entityId)
+    (:required [:tamaki-vm-ontology/entityId :tamaki-vm-ontology/paperTitle :tamaki-vm-ontology/submissionStatus :tamaki-vm-ontology/referenceCount :tamaki-vm-ontology/lastUpdated])
+    (:invariant "Submission status transitions must follow the defined state machine (draft → submitted → accepted/rejected).")
+    (:meaning "Tracks versioning and submission lifecycle of academic publications."))
+
+  (class :tamaki-vm-ontology/BenchmarkSuite
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :tamaki-vm-ontology/entityId)
+    (:required [:tamaki-vm-ontology/entityId :tamaki-vm-ontology/suiteName :tamaki-vm-ontology/totalTests :tamaki-vm-ontology/performanceImprovementFactor :tamaki-vm-ontology/lastRun])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A collection of performance benchmarks measuring Tamaki system components against baseline metrics."))
+
+  (relation :tamaki-vm-ontology/containsCrate
+    (:from :tamaki-vm-ontology/TamakiCrate)
+    (:to :tamaki-vm-ontology/DagTask)
+    (:foreign-key :tamaki-vm-ontology/entityId))
+
+  (relation :tamaki-vm-ontology/allocatesMemory
+    (:from :tamaki-vm-ontology/ComputeTile)
+    (:to :tamaki-vm-ontology/MemoryRegion)
+    (:foreign-key :tamaki-vm-ontology/entityId))
+
+  (relation :tamaki-vm-ontology/benchmarksComponent
+    (:from :tamaki-vm-ontology/BenchmarkSuite)
+    (:to :tamaki-vm-ontology/TamakiCrate)
+    (:foreign-key :tamaki-vm-ontology/entityId))
+
+  (relation :tamaki-vm-ontology/documentsSystem
+    (:from :tamaki-vm-ontology/AcademicPaper)
+    (:to :tamaki-vm-ontology/TamakiCrate)
+    (:foreign-key :tamaki-vm-ontology/entityId))
+
+  (relation :tamaki-vm-ontology/schedulesTask
+    (:from :tamaki-vm-ontology/ComputeTile)
+    (:to :tamaki-vm-ontology/DagTask)
+    (:foreign-key :tamaki-vm-ontology/entityId))
+
+  (cross-relation :tamaki-vm-ontology/tamakiVmOntologyToRepositoryAnchor
+    (:from :tamaki-vm-ontology/TamakiCrate)
+    (:target-ontology "west-manifest.governance-core")
+    (:to :gov/RepositoryAnchor)
+    (:foreign-key :tamaki-vm-ontology/repositoryAnchorId))
+
+  (cross-relation :tamaki-vm-ontology/tamakiVmOntologyToCanonicalParent
+    (:from :tamaki-vm-ontology/TamakiCrate)
+    (:target-ontology "itonami.oac.keisan.shushu")
+    (:to :oac/SekaiShushuDomain)
+    (:foreign-key :tamaki-vm-ontology/canonicalTargetId))
+
+  (action :tamaki-vm-ontology/register-new-crate
+    (:target :tamaki-vm-ontology/TamakiCrate)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Register a new Rust crate within the Tamaki workspace ontology."))
+
+  (action :tamaki-vm-ontology/update-dag-task-status
+    (:target :tamaki-vm-ontology/DagTask)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Update the execution status and memoization flag of a DAG task."))
+
+  (action :tamaki-vm-ontology/provision-memory-region
+    (:target :tamaki-vm-ontology/MemoryRegion)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create or resize a memory region with access-pattern-aware allocation."))
+
+  (action :tamaki-vm-ontology/activate-compute-tile
+    (:target :tamaki-vm-ontology/ComputeTile)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Activate a heterogeneous compute tile and assign it to the small-world network."))
+
+  (action :tamaki-vm-ontology/submit-academic-paper
+    (:target :tamaki-vm-ontology/AcademicPaper)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Update the submission status of an academic paper artifact."))
+
+  (action :tamaki-vm-ontology/run-benchmark-suite
+    (:target :tamaki-vm-ontology/BenchmarkSuite)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Execute a benchmark suite and record performance improvement metrics."))
+
+)
