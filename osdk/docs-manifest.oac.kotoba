@@ -1,0 +1,54 @@
+; Markdown Documentation OaC Manifest for com-junkawasaki/tamaki
+; Metadata + SHA-256 index only (full-text-held: false, ADR-0093 safe).
+
+(ontology com.junkawasaki.tamakivmontology.docs
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:authority "com-junkawasaki/tamaki")
+  (:imports ["lang/ontology-as-code.kotoba" "west-manifest/docs/process-cycle/ontology/oac/governance-core.kotoba"])
+  (:md-count 7)
+  (:full-text-held false)
+
+  (instance :gov/DocumentationArtifact :md/doc-1
+    (:md/path "README.md")
+    (:md/role :readme)
+    (:md/bytes 14296)
+    (:md/sha256 "f4d79c3c647ce0000356bc861f25725338ef07dbafe6b6991b75c47bb9c58099"))
+
+  (instance :gov/DocumentationArtifact :md/doc-2
+    (:md/path "arxiv_submission/README.md")
+    (:md/role :readme)
+    (:md/bytes 5685)
+    (:md/sha256 "53529be5ccb44ecbee14ebbd1dac4b6ee73f6e1988c15377c21124be3531ba2d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-3
+    (:md/path "arxiv_submission/digital_computing_system_paper.md")
+    (:md/role :doc)
+    (:md/bytes 37473)
+    (:md/sha256 "0121172d044604d5315284984640e1029e73ac3b5a6dbf2a3633cb6ba46bff61"))
+
+  (instance :gov/DocumentationArtifact :md/doc-4
+    (:md/path "arxiv_submission/source_code/README.md")
+    (:md/role :readme)
+    (:md/bytes 15297)
+    (:md/sha256 "774b2ac3fb14ee7664dce80a86de0cd9b0c3fc4c6808b5900ff5d96e4ffa4f76"))
+
+  (instance :gov/DocumentationArtifact :md/doc-5
+    (:md/path "arxiv_submission/tamaki_arxiv_submission/README.md")
+    (:md/role :readme)
+    (:md/bytes 1583)
+    (:md/sha256 "c70bfceab4d6c8e3e56f537b21746b5181b52775dda22086cbe756e23b3289ee"))
+
+  (instance :gov/DocumentationArtifact :md/doc-6
+    (:md/path "arxiv_submission/tamaki_arxiv_submission/digital_computing_system_paper.md")
+    (:md/role :doc)
+    (:md/bytes 37473)
+    (:md/sha256 "0121172d044604d5315284984640e1029e73ac3b5a6dbf2a3633cb6ba46bff61"))
+
+  (instance :gov/DocumentationArtifact :md/doc-7
+    (:md/path "digital_computing_system_paper.md")
+    (:md/role :doc)
+    (:md/bytes 37473)
+    (:md/sha256 "0121172d044604d5315284984640e1029e73ac3b5a6dbf2a3633cb6ba46bff61"))
+
+)

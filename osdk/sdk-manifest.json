@@ -1,0 +1,98 @@
+{
+  "ontologyRid": "ri.ontology.main.ontology.com-junkawasaki-tamaki-v1",
+  "ontologyApiName": "comJunkawasakiTamaki",
+  "ontologySha256": "ca3ec3d535f1f80db273f3cfc5a15ba33355be24c1b4e00b21c7b76f57b871ff",
+  "ontologyMetadataSha256": "3a38706ea7f339ff4053c878d58bc11b0fea030934b9066573dc7ee0c04a40f7",
+  "sdkTreeSha256": "849de9838dde94f1a94850e89af4516817a1eb8474de9c47e0fef8237e0acb05",
+  "fileCount": 22,
+  "files": [
+    {
+      "path": "sdk/OntologyMetadata.ts",
+      "sha256": "67f6d0f3f4a3929766320437ea4c6f4e9946164dbd75e015e0eab8bea4df2492"
+    },
+    {
+      "path": "sdk/index.ts",
+      "sha256": "ab9dfeae3d67bf5d1b60965e4f243d09526660e85a7dadd6c6564c07102d5fe1"
+    },
+    {
+      "path": "sdk/ontology/actions.ts",
+      "sha256": "5e3e93c690ada3da5641542fe2d06b17c9e30427e2be0327f5208af7a3c991ad"
+    },
+    {
+      "path": "sdk/ontology/actions/activateComputeTile.ts",
+      "sha256": "d5bea2aee38a8505d7103d98a8f66c7cf03dc96a1fb6106ef690fe966e607275"
+    },
+    {
+      "path": "sdk/ontology/actions/provisionMemoryRegion.ts",
+      "sha256": "50094cc9f52f662008a6575b946c6898945d9fe0c1f14ffb7967454cedd8a3c0"
+    },
+    {
+      "path": "sdk/ontology/actions/registerNewCrate.ts",
+      "sha256": "8d0a443169e055f858f85b4ad5b469ff46e0e3233a985048cc3d3000cc9210d2"
+    },
+    {
+      "path": "sdk/ontology/actions/runBenchmarkSuite.ts",
+      "sha256": "24976be2ddd8113b8a0c964c79c7ef36b9768037350e2c1213f352e8b849c5a4"
+    },
+    {
+      "path": "sdk/ontology/actions/submitAcademicPaper.ts",
+      "sha256": "5ba3ca758b9205c6b5074621abb85afbafb7d8831eb1ec186692a22599d7db8c"
+    },
+    {
+      "path": "sdk/ontology/actions/updateDagTaskStatus.ts",
+      "sha256": "fbe8e0c20431daa531c8e870852d0553328470ab376672cd60976daabe1a0745"
+    },
+    {
+      "path": "sdk/ontology/agents.ts",
+      "sha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881"
+    },
+    {
+      "path": "sdk/ontology/interfaces.ts",
+      "sha256": "880015bae18831f601d8d4b2bac91a534e2cc2b1b79c6e75658dbf90cf86e3b5"
+    },
+    {
+      "path": "sdk/ontology/interfaces/DomainGovernedArtifact.ts",
+      "sha256": "ac53fde8353c9801d02af7d3d3bfeb11ad11ae20d715e847a3bde7fb8a24ea8b"
+    },
+    {
+      "path": "sdk/ontology/objects.ts",
+      "sha256": "85131e646ec63290a193980df6345f91bd7eaf2abbabef0d5a03b7c3df41dcf0"
+    },
+    {
+      "path": "sdk/ontology/objects/AcademicPaper.ts",
+      "sha256": "938bdad1bc701a604fa0b662c0b8275723e7b70fb0f33a0fd140dd50f7fab7d2"
+    },
+    {
+      "path": "sdk/ontology/objects/BenchmarkSuite.ts",
+      "sha256": "cf8cd15884b7379edb139cecc62db170f5d9aad652ea9d50ce1cff68a6780f88"
+    },
+    {
+      "path": "sdk/ontology/objects/ComputeTile.ts",
+      "sha256": "1feccac49e81a59101201a8653e3650c7481567e427dac0cf11970b0798ba736"
+    },
+    {
+      "path": "sdk/ontology/objects/DagTask.ts",
+      "sha256": "165285a354077708ebe11e535f2b65144db48d567d0a363d1235b6892a553907"
+    },
+    {
+      "path": "sdk/ontology/objects/MemoryRegion.ts",
+      "sha256": "d93ead841d77f1e8044526879381660b7912dd7ec1169d51e9b3a6f2bae3a4ab"
+    },
+    {
+      "path": "sdk/ontology/objects/RepositoryAnchor.ts",
+      "sha256": "51db5216924cc44205ac46bbd1adfaca2baef61da3668449f4a3d82b6e8c47d6"
+    },
+    {
+      "path": "sdk/ontology/objects/SekaiShushuDomain.ts",
+      "sha256": "6abfa4d2299bdc02c3841349c9be0873459aedae71b80836bcc3d37edd06389e"
+    },
+    {
+      "path": "sdk/ontology/objects/TamakiCrate.ts",
+      "sha256": "414097bdfaebbbc72d9de7e9ef40ecd278c4791af4a0b6ce47c4af9ad3e1985d"
+    },
+    {
+      "path": "sdk/ontology/queries.ts",
+      "sha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881"
+    }
+  ]
+}
